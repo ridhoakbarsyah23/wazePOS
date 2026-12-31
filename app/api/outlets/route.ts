@@ -5,7 +5,13 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { outlet } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
-import { canManageBusiness, getMembership, getWorkspaceContext } from "@/server/auth/auth-session";
+import {
+  canManageBusiness,
+  getBusinessSubscription,
+  getMembership,
+  getWorkspaceContext,
+} from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { getPlanConfig, hasPlanFeature } from "@/shared/billing/plans";
 import { createUniqueOutletSlug } from "@/shared/outlet-slug";
 import { outletSchema } from "@/shared/validation/catalog";
@@ -16,6 +22,11 @@ export async function GET() {
 
   const membership = await getMembership(session.user.id);
   if (!membership) return NextResponse.json({ message: "Profil tidak ditemukan." }, { status: 403 });
+
+  const expiredResponse = requireActiveSubscriptionResponse(
+    await getBusinessSubscription(membership.businessId),
+  );
+  if (expiredResponse) return expiredResponse;
 
   const outlets = await db
     .select({
@@ -41,6 +52,8 @@ export async function POST(request: Request) {
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Anda tidak memiliki izin mengelola gerai." }, { status: 403 });
   }
+  const expiredResponse = requireActiveSubscriptionResponse(context.currentSubscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(context.currentSubscription?.plan, "multiOutlet")) {
     return NextResponse.json(
       { message: "Menambah gerai hanya tersedia pada wazePOS Bisnis. Upgrade paket untuk mengelola multi-gerai.", code: "PLAN_FEATURE_REQUIRED" },

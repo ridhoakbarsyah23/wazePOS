@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { cashExpense, outlet } from "@/db/schema";
 import { isMissingSchemaError } from "@/server/db/schema-errors";
 import { getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { hasPlanFeature } from "@/shared/billing/plans";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness } from "@/server/auth/auth-session";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   }
 
   const currentSubscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(currentSubscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(currentSubscription?.plan, "cashflow")) {
     return NextResponse.json(
       { message: "Arus kas tersedia pada wazePOS Bisnis.", code: "PLAN_FEATURE_REQUIRED" },

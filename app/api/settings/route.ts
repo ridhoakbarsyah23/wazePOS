@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { business } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
-import { canManageBusiness, getMembership } from "@/server/auth/auth-session";
+import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { businessSettingsSchema } from "@/shared/validation/settings";
 
 export async function PATCH(request: Request) {
@@ -16,6 +17,10 @@ export async function PATCH(request: Request) {
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Anda tidak memiliki izin mengubah profil usaha." }, { status: 403 });
   }
+  const expiredResponse = requireActiveSubscriptionResponse(
+    await getBusinessSubscription(membership.businessId),
+  );
+  if (expiredResponse) return expiredResponse;
 
   let payload: unknown;
   try {
