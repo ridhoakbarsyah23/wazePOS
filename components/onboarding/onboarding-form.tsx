@@ -77,7 +77,13 @@ export function OnboardingForm({ selectedPlan }: { selectedPlan: PlanId }) {
         </span>
       </label>
       {errorMessage && <p className="m-0 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{errorMessage}</p>}
-      <button className="button button-primary button-large full-width" type="submit" disabled={isPending || !privacyAccepted}>{isPending ? "Menyiapkan usaha..." : "Simpan dan buka dashboard"}</button>
+      <button
+        className="flex min-h-[54px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-linear-to-br from-[#198760] to-[#106348] px-6 py-3.5 text-[15px] font-bold text-white shadow-[0_10px_24px_rgba(25,135,96,0.22)] transition hover:-translate-y-0.5 hover:shadow-[0_13px_29px_rgba(25,135,96,0.3)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#198760]/25 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0"
+        type="submit"
+        disabled={isPending || !privacyAccepted}
+      >
+        {isPending ? "Menyiapkan usaha..." : "Simpan dan buka dashboard"}
+      </button>
     </form>
   );
 }
