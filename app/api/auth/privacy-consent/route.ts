@@ -1,12 +1,16 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gte, isNull } from "drizzle-orm";
+import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
-import { headers } from "next/headers";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/server/rate-limit";
 
 export const runtime = "nodejs";
+
+/** Jendela maksimal (10 menit sejak akun dibuat) untuk fallback tanpa sesi. */
+const UNAUTHENTICATED_CONSENT_WINDOW_MS = 10 * 60 * 1000;
 
 const privacyConsentSchema = z.object({
   email: z.email("Masukkan alamat email yang valid.").trim().toLowerCase(),
@@ -14,10 +18,17 @@ const privacyConsentSchema = z.object({
 
 /**
  * Mencatat waktu persetujuan Kebijakan Privasi milik pendaftar manual tepat
- * setelah sign-up (sebelum verifikasi OTP selesai, memakai email sebagai kunci
- * karena sesi auto-sign-in belum tentu terbentuk).
+ * setelah sign-up (sebelum sesi stabil). Timestamp bersifat append-only
+ * (`privacyAcceptedAt IS NULL`) agar jejak audit tidak dapat ditimpa ulang.
  */
 export async function POST(request: Request) {
+  const rate = checkRateLimit({
+    key: `privacy-consent:${getClientIp(request)}`,
+    limit: 10,
+    windowSeconds: 600,
+  });
+  if (!rate.ok) return rateLimitResponse(rate.retryAfterSeconds);
+
   let payload: unknown;
   try {
     payload = await request.json();
@@ -33,9 +44,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Endpoint publik by-design (dipanggil sebelum sesi stabil), tetapi hanya
-  // memperbarui kolom timestamp milik email yang memang sudah terdaftar —
-  // tidak ada data sensitif yang bocor maupun diubah selain itu.
   const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
   const now = new Date();
 
@@ -44,12 +52,22 @@ export async function POST(request: Request) {
       await db
         .update(user)
         .set({ privacyAcceptedAt: now, updatedAt: now })
-        .where(eq(user.id, session.user.id));
+        .where(and(eq(user.id, session.user.id), isNull(user.privacyAcceptedAt)));
     } else {
+      // Fallback publik hanya boleh mengisi akun baru (< 10 menit) yang belum
+      // terverifikasi dan belum pernah memiliki timestamp persetujuan.
+      const recentCutoff = new Date(now.getTime() - UNAUTHENTICATED_CONSENT_WINDOW_MS);
       await db
         .update(user)
         .set({ privacyAcceptedAt: now, updatedAt: now })
-        .where(eq(user.email, parsed.data.email));
+        .where(
+          and(
+            eq(user.email, parsed.data.email),
+            isNull(user.privacyAcceptedAt),
+            eq(user.emailVerified, false),
+            gte(user.createdAt, recentCutoff),
+          ),
+        );
     }
   } catch {
     return NextResponse.json(
@@ -58,5 +76,6 @@ export async function POST(request: Request) {
     );
   }
 
+  // Respons selalu seragam agar endpoint tidak bisa dipakai untuk enumerasi email.
   return NextResponse.json({ message: "Persetujuan privasi tercatat." }, { status: 200 });
 }

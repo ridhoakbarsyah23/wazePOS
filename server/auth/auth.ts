@@ -64,10 +64,13 @@ export const auth = betterAuth({
     accountLinking: {
       enabled: true,
       trustedProviders: ["google"],
-      // User lokal yang belum verifikasi tetap boleh ditautkan ke akun Google:
-      // email akun Google sendiri sudah diverifikasi oleh Google, dan user
-      // manual tidak bisa mencapai onboarding sebelum OTP terverifikasi.
-      requireLocalEmailVerified: false,
+
+
+
+      // Wajibkan akun lokal berstatus emailVerified=true sebelum ditautkan
+      // secara implisit ke Google agar pendaftar tidak terverifikasi tidak
+      // dapat mem-pre-hijack akun Google milik orang lain.
+      requireLocalEmailVerified: true,
     },
   },
   emailAndPassword: {
