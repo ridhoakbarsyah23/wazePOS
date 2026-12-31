@@ -19,11 +19,15 @@ const adminSession = {
   user: { id: "admin-1", name: "Dashboard Admin", email: "admin@wazepos.com" },
 };
 
-function postJson(payload: unknown) {
+function postJson(payload: unknown, extraHeaders: Record<string, string> = {}) {
   return POST(
     new Request("http://localhost/api/admin/payments/verify", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost",
+        ...extraHeaders,
+      },
       body: JSON.stringify(payload),
     }),
   );
@@ -67,6 +71,21 @@ describe("POST /api/admin/payments/verify", () => {
     expect(payload.emailSent).toBe(false);
     expect(payload.message).toContain("ditolak");
     expect(payload.message).toContain("konfigurasi Resend");
+  });
+
+  it("menolak permintaan cross-origin atau sec-fetch-site cross-site (CSRF)", async () => {
+    const crossOrigin = await postJson(
+      { paymentId: "pay-1", decision: "approve" },
+      { Origin: "https://evil.example" },
+    );
+    expect(crossOrigin.status).toBe(403);
+
+    const crossSite = await postJson(
+      { paymentId: "pay-1", decision: "approve" },
+      { "Sec-Fetch-Site": "cross-site" },
+    );
+    expect(crossSite.status).toBe(403);
+    expect(mocks.verifyPayment).not.toHaveBeenCalled();
   });
 
   it("meneruskan kegagalan verifikasi tanpa mengubah pesan", async () => {
