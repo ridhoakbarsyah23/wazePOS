@@ -23,6 +23,27 @@ const asText = (value: unknown, maxLength: number) =>
 
 const validPhone = (value: string) => /^[+]?\d[\d\s-]{7,18}$/.test(value);
 
+function getSafeLeadWebhookUrl(rawUrl: string | undefined): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+    const isBlockedHost =
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "[::1]" ||
+      host.startsWith("169.254.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.");
+    if (parsed.protocol !== "https:" || isBlockedHost) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   // Form publik: batasi 5 kiriman per IP per 10 menit (di luar honeypot).
   const rate = checkRateLimit({ key: `leads:${getClientIp(request)}`, limit: 5, windowSeconds: 600 });
@@ -59,7 +80,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const webhookUrl = process.env.LEAD_WEBHOOK_URL?.trim();
+  const rawWebhookUrl = process.env.LEAD_WEBHOOK_URL?.trim();
+  const webhookUrl = getSafeLeadWebhookUrl(rawWebhookUrl);
+  if (rawWebhookUrl && !webhookUrl) {
+    console.warn("LEAD_WEBHOOK_URL diabaikan karena bukan URL HTTPS publik yang valid.");
+  }
   let storedInDatabase = false;
 
   try {
