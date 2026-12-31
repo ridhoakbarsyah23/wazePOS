@@ -4,8 +4,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { cashExpense, outlet, sale } from "@/db/schema";
 import { isMissingSchemaError } from "@/server/db/schema-errors";
-import { getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
-import { hasPlanFeature } from "@/shared/billing/plans";
+import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { getSubscriptionStatusDetails, hasPlanFeature } from "@/shared/billing/plans";
 import { auth } from "@/server/auth/auth";
 
 const dayInMilliseconds = 86_400_000;
@@ -38,7 +38,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: "Profil usaha belum tersedia." }, { status: 403 });
   }
 
+  if (!canManageBusiness(membership.role)) {
+    return NextResponse.json(
+      { message: "Hanya Pemilik Usaha atau Admin yang boleh melihat ringkasan arus kas." },
+      { status: 403 },
+    );
+  }
+
   const currentSubscription = await getBusinessSubscription(membership.businessId);
+  const subDetails = getSubscriptionStatusDetails(currentSubscription);
+  if (!subDetails.isValid) {
+    return NextResponse.json(
+      { message: subDetails.message, code: "SUBSCRIPTION_EXPIRED" },
+      { status: 403 },
+    );
+  }
   if (!hasPlanFeature(currentSubscription?.plan, "cashflow")) {
     return NextResponse.json(
       { message: "Arus kas tersedia pada wazePOS Bisnis.", code: "PLAN_FEATURE_REQUIRED" },
@@ -140,23 +154,26 @@ export async function GET(request: Request) {
   const expenseTotal = Number(expenseRows[0]?.total ?? 0);
   const expenseCount = Number(expenseRows[0]?.count ?? 0);
 
-  return NextResponse.json({
-    period: periodKey,
-    outletId: outletId ?? "all",
-    incomeTotal,
-    incomeCount,
-    expenseTotal,
-    expenseCount,
-    expenseUnavailable: expenseResults.unavailable,
-    netTotal: incomeTotal - expenseTotal,
-    recent: recentRows.map((row) => ({
-      id: row.id,
-      amount: Number(row.amount),
-      category: row.category,
-      note: row.note,
-      spentAt: row.spentAt instanceof Date ? row.spentAt.toISOString() : row.spentAt,
-      outletId: row.outletId,
-    })),
-    updatedAt: now.toISOString(),
-  });
+  return NextResponse.json(
+    {
+      period: periodKey,
+      outletId: outletId ?? "all",
+      incomeTotal,
+      incomeCount,
+      expenseTotal,
+      expenseCount,
+      expenseUnavailable: expenseResults.unavailable,
+      netTotal: incomeTotal - expenseTotal,
+      recent: recentRows.map((row) => ({
+        id: row.id,
+        amount: Number(row.amount),
+        category: row.category,
+        note: row.note,
+        spentAt: row.spentAt instanceof Date ? row.spentAt.toISOString() : row.spentAt,
+        outletId: row.outletId,
+      })),
+      updatedAt: now.toISOString(),
+    },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
