@@ -7,7 +7,14 @@ import { db } from "@/db";
 import { account, businessMember, user } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageStaff, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
-import { getPlanLimits, hasPlanFeature, normalizePlan, plans } from "@/shared/billing/plans";
+import { isPlatformAdminEmail } from "@/shared/admin/platform-admin-access";
+import {
+  getPlanLimits,
+  getSubscriptionStatusDetails,
+  hasPlanFeature,
+  normalizePlan,
+  plans,
+} from "@/shared/billing/plans";
 import { isUniqueConstraintViolation } from "@/shared/product-errors";
 import { checkRateLimit, rateLimitResponse } from "@/server/rate-limit";
 
@@ -21,6 +28,13 @@ export async function GET() {
   }
 
   const subscription = await getBusinessSubscription(membership.businessId);
+  const subDetails = getSubscriptionStatusDetails(subscription);
+  if (!subDetails.isValid) {
+    return NextResponse.json(
+      { message: subDetails.message, code: "SUBSCRIPTION_EXPIRED" },
+      { status: 403 },
+    );
+  }
   if (!hasPlanFeature(subscription?.plan, "staffManagement")) {
     return NextResponse.json(
       { message: "Manajemen karyawan tidak tersedia pada paket Anda.", code: "PLAN_FEATURE_REQUIRED" },
@@ -59,6 +73,13 @@ export async function POST(request: Request) {
   if (!rate.ok) return rateLimitResponse(rate.retryAfterSeconds);
 
   const subscription = await getBusinessSubscription(membership.businessId);
+  const subDetails = getSubscriptionStatusDetails(subscription);
+  if (!subDetails.isValid) {
+    return NextResponse.json(
+      { message: subDetails.message, code: "SUBSCRIPTION_EXPIRED" },
+      { status: 403 },
+    );
+  }
   if (!hasPlanFeature(subscription?.plan, "staffManagement")) {
     return NextResponse.json(
       { message: "Manajemen karyawan tidak tersedia pada paket Anda.", code: "PLAN_FEATURE_REQUIRED" },
@@ -105,8 +126,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Alamat email tidak valid." }, { status: 422 });
   }
 
-  if (!password || password.length < 8) {
-    return NextResponse.json({ message: "Kata sandi minimal 8 karakter." }, { status: 422 });
+  if (!password || password.length < 8 || password.length > 128) {
+    return NextResponse.json({ message: "Kata sandi wajib 8-128 karakter." }, { status: 422 });
   }
 
   if (!role) {
@@ -116,6 +137,12 @@ export async function POST(request: Request) {
   // Hanya Owner yang boleh mengangkat Admin
   if (role === "admin" && membership.role !== "owner") {
     return NextResponse.json({ message: "Hanya Pemilik Usaha yang dapat menambahkan Admin." }, { status: 403 });
+  }
+
+  // Tolak email yang masuk allowlist Dashboard Admin agar tenant tidak dapat
+  // mem-pre-hijack akun admin (kembalikan pesan generik 409 agar tidak membocorkan daftar admin).
+  if (isPlatformAdminEmail(email, process.env.PLATFORM_ADMIN_EMAILS)) {
+    return NextResponse.json({ message: "Email sudah terdaftar pada sistem." }, { status: 409 });
   }
 
   // Cek apakah email sudah terdaftar

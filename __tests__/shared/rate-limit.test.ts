@@ -40,6 +40,17 @@ describe("checkRateLimit", () => {
 describe("getClientIp", () => {
   const makeRequest = (headers: Record<string, string>) => new Request("https://example.com/api", { headers });
 
+  it("memprioritaskan x-vercel-forwarded-for di atas x-forwarded-for", () => {
+    expect(
+      getClientIp(
+        makeRequest({
+          "x-vercel-forwarded-for": "203.0.113.5, 10.0.0.1",
+          "x-forwarded-for": "198.51.100.99",
+        }),
+      ),
+    ).toBe("203.0.113.5");
+  });
+
   it("mengambil IP pertama dari x-forwarded-for", () => {
     expect(getClientIp(makeRequest({ "x-forwarded-for": "10.0.0.1, 10.0.0.2" }))).toBe("10.0.0.1");
   });

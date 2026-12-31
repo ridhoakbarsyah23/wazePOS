@@ -32,7 +32,7 @@ export function PlatformAdminShell({
       tabIndex={-1}
       className="min-h-dvh w-full max-w-full overflow-x-clip bg-[#f3f7f5] text-[#15211d] focus:outline-none dark:bg-[#050505] dark:text-[#f5f5f5]"
     >
-      <a href="#admin-content" className="skip-link">
+      <a href="#admin-content" className="fixed left-4 -top-20 z-[999] rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#15211d] shadow-[0_8px_24px_rgba(16,65,48,0.12)] focus:top-3">
         Lewati ke konten
       </a>
       <header className="sticky top-0 z-30 border-b border-[#dfe8e3] bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-[#303030] dark:bg-[#0d0d0d]/95">

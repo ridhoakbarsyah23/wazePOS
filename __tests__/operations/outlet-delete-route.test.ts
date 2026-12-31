@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   getMembership: vi.fn(),
+  getBusinessSubscription: vi.fn(),
   select: vi.fn(),
   transaction: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock("@/server/auth/auth", () => ({
 vi.mock("@/server/auth/auth-session", () => ({
   canManageBusiness: (role: string) => role === "owner" || role === "admin",
   getMembership: mocks.getMembership,
+  getBusinessSubscription: mocks.getBusinessSubscription,
 }));
 
 vi.mock("@/db", () => ({
@@ -68,6 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: userId } });
   mocks.getMembership.mockResolvedValue({ businessId, role: "owner" });
+  mocks.getBusinessSubscription.mockResolvedValue({ plan: "bisnis", status: "active" });
 });
 
 describe("DELETE /api/outlets/[id]", () => {

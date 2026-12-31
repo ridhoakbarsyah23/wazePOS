@@ -2,9 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { businessMember } from "@/db/schema";
+import { businessMember, session as sessionTable } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageStaff, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { hasPlanFeature } from "@/shared/billing/plans";
 
 export async function PATCH(
@@ -19,6 +20,8 @@ export async function PATCH(
     return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
   }
   const subscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(subscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(subscription?.plan, "staffManagement")) {
     return NextResponse.json(
       { message: "Manajemen karyawan tidak tersedia pada paket Anda.", code: "PLAN_FEATURE_REQUIRED" },
@@ -61,7 +64,7 @@ export async function PATCH(
   await db
     .update(businessMember)
     .set({ role: newRole, updatedAt: new Date() })
-    .where(eq(businessMember.id, memberId));
+    .where(and(eq(businessMember.id, memberId), eq(businessMember.businessId, membership.businessId)));
 
   return NextResponse.json({ message: "Peran staf berhasil diperbarui." });
 }
@@ -78,6 +81,8 @@ export async function DELETE(
     return NextResponse.json({ message: "Akses ditolak." }, { status: 403 });
   }
   const subscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(subscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(subscription?.plan, "staffManagement")) {
     return NextResponse.json(
       { message: "Manajemen karyawan tidak tersedia pada paket Anda.", code: "PLAN_FEATURE_REQUIRED" },
@@ -110,7 +115,13 @@ export async function DELETE(
     return NextResponse.json({ message: "Admin hanya dapat mengelola staf Kasir." }, { status: 403 });
   }
 
-  await db.delete(businessMember).where(eq(businessMember.id, memberId));
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(businessMember)
+      .where(and(eq(businessMember.id, memberId), eq(businessMember.businessId, membership.businessId)));
+    // Cabut semua sesi aktif staf agar tidak tetap login di perangkat kasir/browser lain.
+    await tx.delete(sessionTable).where(eq(sessionTable.userId, targetMember.userId));
+  });
 
   return NextResponse.json({ message: "Akses staf berhasil dicabut." });
 }

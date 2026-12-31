@@ -33,7 +33,6 @@ import { RupiahInput } from "@/components/ui/rupiah-input";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import type { ReceiptSettings } from "@/shared/validation/receipt-settings";
 import type { ReceiptShareData } from "@/components/marketing/whatsapp-share-button";
-import styles from "./pos-terminal.module.css";
 
 const ReceiptModal = dynamic(
   () => import("./receipt-modal").then((module) => module.ReceiptModal),
@@ -700,12 +699,12 @@ export function PosTerminal({
                     quantityInCart > 0
                       ? "border-brand bg-brand-soft/40 ring-1 ring-brand/25 shadow-[var(--shadow-card)]"
                       : "border-line bg-card hover:border-brand/55 hover:bg-subtle hover:shadow-[var(--shadow-card-hover)]"
-                  } ${styles.productCard} ${isJustAdded ? styles.productCardAdded : ""}`}
+                  } relative overflow-hidden transition-[transform,border-color,background-color,box-shadow] duration-150 enabled:hover:-translate-y-px enabled:hover:shadow-[0_7px_18px_rgb(22_86_62/8%)] enabled:active:scale-[0.985] motion-reduce:transform-none motion-reduce:transition-none ${isJustAdded ? "border-[#54a985] bg-[#f1f8f4]" : ""}`}
                 >
                   {isJustAdded && (
                     <span
                       key={addedFeedback.sequence}
-                      className={styles.addedConfirmation}
+                      className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-[#187c59] px-[7px] py-1 text-[10px] font-bold leading-none text-white shadow-[0_4px_12px_rgb(24_124_89/18%)] animate-pos-added motion-reduce:animate-none"
                       aria-hidden="true"
                     >
                       <ShoppingCart className="size-3.5" /> Ditambahkan
@@ -723,7 +722,7 @@ export function PosTerminal({
                     {quantityInCart > 0 && (
                       <span
                         key={isJustAdded ? addedFeedback.sequence : 0}
-                        className={`grid size-7 place-items-center rounded-full bg-[#198760] text-xs font-bold text-white shadow-[0_2px_8px_rgba(25,135,96,.35)] ${isJustAdded ? styles.quantityPulse : ""}`}
+                        className={`grid size-7 place-items-center rounded-full bg-[#198760] text-xs font-bold text-white shadow-[0_2px_8px_rgba(25,135,96,.35)] ${isJustAdded ? "animate-pos-qty-pulse motion-reduce:animate-none" : ""}`}
                         aria-label={`${quantityInCart} di keranjang`}
                       >
                         {quantityInCart}
@@ -778,7 +777,7 @@ export function PosTerminal({
               <h2 className="m-0 text-base font-extrabold text-white">Pesanan</h2>
               <p
                 key={addedFeedback?.sequence ?? 0}
-                className={`m-0 mt-0.5 text-xs text-[#b9decd] ${addedFeedback ? styles.cartCountPulse : ""}`}
+                className={`m-0 mt-0.5 text-xs text-[#b9decd] ${addedFeedback ? "animate-pos-count-pulse motion-reduce:animate-none" : ""}`}
               >
                 {cartItemCount} item dipilih
               </p>
@@ -805,7 +804,7 @@ export function PosTerminal({
         {addedFeedback && (
           <div
             key={addedFeedback.sequence}
-            className={styles.cartNotice}
+            className="mx-4 mt-2.5 flex items-center gap-2 border-l-2 border-[#187c59] bg-[#edf7f2] px-2.5 py-2 text-xs leading-[1.35] text-[#126b4b] animate-pos-notice motion-reduce:animate-none"
             role="status"
             aria-live="polite"
           >
@@ -827,7 +826,7 @@ export function PosTerminal({
             return (
             <div
               key={`${item.lineId}:${isJustAdded ? addedFeedback.sequence : 0}`}
-              className={`border-b border-[#edf1ef] py-3.5 ${isJustAdded ? styles.cartItemAdded : ""} ${isRemoving ? styles.cartItemRemoving : ""}`}
+              className={`border-b border-[#edf1ef] py-3.5 ${isJustAdded ? "animate-pos-item-in motion-reduce:animate-none" : ""} ${isRemoving ? "pointer-events-none overflow-hidden origin-top-right animate-pos-item-out motion-reduce:animate-none" : ""}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -870,7 +869,7 @@ export function PosTerminal({
                     aria-label={`Kurangi ${item.name}`}
                     onClick={() => updateQuantity(item.lineId, item.quantity - 1)}
                     disabled={isRemoving}
-                    className={`grid size-8 place-items-center rounded-l-xl text-[#44534c] hover:bg-[#f2f5f3] disabled:opacity-35 ${styles.quantityButton}`}
+                    className="grid size-8 place-items-center rounded-l-xl text-[#44534c] transition-[color,background-color,transform] duration-150 hover:bg-[#f2f5f3] enabled:active:scale-[0.86] disabled:opacity-35 motion-reduce:transition-none"
                   >
                     <Minus className="size-3.5" />
                   </button>
@@ -878,9 +877,9 @@ export function PosTerminal({
                     key={quantityChange?.sequence ?? 0}
                     className={`min-w-9 border-x border-[#dbe5df] text-center text-sm font-bold leading-8 ${
                       quantityChange?.direction === "increase"
-                        ? styles.quantityIncrease
+                        ? "animate-pos-qty-inc motion-reduce:animate-none"
                         : quantityChange?.direction === "decrease"
-                          ? styles.quantityDecrease
+                          ? "animate-pos-qty-dec motion-reduce:animate-none"
                           : ""
                     }`}
                   >
@@ -891,7 +890,7 @@ export function PosTerminal({
                     aria-label={`Tambah ${item.name}`}
                     onClick={() => updateQuantity(item.lineId, item.quantity + 1)}
                     disabled={isRemoving || stockCapped}
-                    className={`grid size-8 place-items-center rounded-r-xl text-[#126b4b] hover:bg-[#f2f5f3] disabled:opacity-35 ${styles.quantityButton}`}
+                    className="grid size-8 place-items-center rounded-r-xl text-[#126b4b] transition-[color,background-color,transform] duration-150 hover:bg-[#f2f5f3] enabled:active:scale-[0.86] disabled:opacity-35 motion-reduce:transition-none"
                   >
                     <Plus className="size-3.5" />
                   </button>
@@ -902,7 +901,7 @@ export function PosTerminal({
                   title={`Hapus ${item.name}`}
                   disabled={isRemoving}
                   onClick={() => removeCartItem(item.lineId)}
-                  className={`ml-auto inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-[#78857f] hover:text-rose-600 disabled:pointer-events-none ${styles.removeButton}`}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-[#78857f] transition-[color,background-color,transform] duration-150 hover:text-rose-600 enabled:active:scale-[0.86] disabled:pointer-events-none motion-reduce:transition-none"
                 >
                   <Trash2 className="size-3.5" /> Hapus
                 </button>

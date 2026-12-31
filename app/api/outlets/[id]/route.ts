@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { inventoryStock, outlet, sale, stockMovement } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
-import { canManageBusiness, getMembership } from "@/server/auth/auth-session";
+import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { outletSchema } from "@/shared/validation/catalog";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -16,6 +17,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Anda tidak memiliki izin mengubah gerai." }, { status: 403 });
   }
+  const expiredResponse = requireActiveSubscriptionResponse(
+    await getBusinessSubscription(membership.businessId),
+  );
+  if (expiredResponse) return expiredResponse;
 
   let payload: unknown;
   try {
@@ -62,6 +67,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Anda tidak memiliki izin menghapus gerai." }, { status: 403 });
   }
+  const expiredResponse = requireActiveSubscriptionResponse(
+    await getBusinessSubscription(membership.businessId),
+  );
+  if (expiredResponse) return expiredResponse;
 
   const { id } = await params;
 

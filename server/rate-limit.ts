@@ -51,8 +51,10 @@ export function checkRateLimit({ key, limit, windowSeconds }: RateLimitOptions):
   return { ok: true, retryAfterSeconds: 0 };
 }
 
-/** Ambil identitas pemanggil: IP dari proxy header (Vercel) dengan fallback. */
+/** Ambil identitas pemanggil: prioritaskan header terpercaya Vercel sebelum x-forwarded-for. */
 export function getClientIp(request: Request): string {
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) return vercelForwarded.split(",")[0].trim();
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
   return request.headers.get("x-real-ip") ?? "unknown";

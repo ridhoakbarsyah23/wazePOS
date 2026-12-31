@@ -1,8 +1,17 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { sendTrialReminders } from "@/server/billing/trial-reminders";
 import { getTrialReminderEmailConfig } from "@/server/email/trial-ending-email";
 
 export const maxDuration = 60;
+
+function isMatchingBearerToken(authorization: string | null, secret: string): boolean {
+  if (!authorization) return false;
+  const expected = Buffer.from(`Bearer ${secret}`, "utf8");
+  const received = Buffer.from(authorization, "utf8");
+  if (expected.length !== received.length) return false;
+  return timingSafeEqual(expected, received);
+}
 
 /**
  * Endpoint cron harian pengingat masa trial (dipanggil Vercel Cron).
@@ -16,7 +25,7 @@ export async function GET(request: Request) {
   }
 
   const authorization = request.headers.get("authorization");
-  if (authorization !== `Bearer ${cronSecret}`) {
+  if (!isMatchingBearerToken(authorization, cronSecret)) {
     return NextResponse.json({ message: "Tidak diizinkan." }, { status: 401 });
   }
 

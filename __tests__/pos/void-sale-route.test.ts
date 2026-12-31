@@ -76,7 +76,7 @@ beforeEach(() => {
     businessId,
     role: "owner",
   });
-  mocks.getBusinessSubscription.mockResolvedValue({ plan: "bisnis" });
+  mocks.getBusinessSubscription.mockResolvedValue({ plan: "bisnis", status: "active" });
 });
 
 describe("POST /api/sales/[id]/void", () => {
@@ -212,7 +212,7 @@ describe("POST /api/sales/[id]/void", () => {
   });
 
   it("tetap mengembalikan stok walau paket saat ini tanpa fitur inventori", async () => {
-    mocks.getBusinessSubscription.mockResolvedValue({ plan: "tumbuh" });
+    mocks.getBusinessSubscription.mockResolvedValue({ plan: "tumbuh", status: "active" });
     const queryResults = [
       [saleRecord()],
       [

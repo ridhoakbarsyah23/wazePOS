@@ -1,0 +1,12 @@
+{
+  "explorer.fileNesting.enabled": true,
+  "explorer.fileNesting.expand": false,
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json, components.json, drizzle.config.ts, eslint.config.mjs, next.config.ts, playwright.config.ts, postcss.config.mjs, vercel.json, vitest.config.mts, vitest.setup.ts",
+    "tsconfig.json": "tsconfig.tsbuildinfo, next-env.d.ts",
+    "Dockerfile": ".dockerignore, compose.yaml",
+    ".env.example": ".env, .env.local, .env.*.local",
+    ".gitignore": ".gitattributes, .vercelignore",
+    "README.md": "AGENTS.md, CLAUDE.md"
+  }
+}

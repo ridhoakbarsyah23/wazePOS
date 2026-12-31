@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { business } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getWorkspaceContext } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { hasPlanFeature } from "@/shared/billing/plans";
 import { normalizeReceiptSettings, receiptSettingsSchema } from "@/shared/validation/receipt-settings";
 
@@ -18,6 +19,8 @@ export async function PATCH(request: Request) {
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Hanya Pemilik Usaha atau Admin yang dapat mengubah pengaturan struk." }, { status: 403 });
   }
+  const expiredResponse = requireActiveSubscriptionResponse(context.currentSubscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(context.currentSubscription?.plan, "receiptSettings")) {
     return NextResponse.json(
       { message: "Pengaturan struk kustom hanya tersedia pada wazePOS Bisnis.", code: "PLAN_FEATURE_REQUIRED" },

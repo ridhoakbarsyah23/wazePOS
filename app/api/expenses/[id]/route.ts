@@ -6,6 +6,7 @@ import { cashExpense } from "@/db/schema";
 import { isMissingSchemaError } from "@/server/db/schema-errors";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { hasPlanFeature } from "@/shared/billing/plans";
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -19,6 +20,8 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
 
   const currentSubscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(currentSubscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(currentSubscription?.plan, "cashflow")) {
     return NextResponse.json(
       { message: "Arus kas tersedia pada wazePOS Bisnis.", code: "PLAN_FEATURE_REQUIRED" },

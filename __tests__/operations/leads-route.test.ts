@@ -89,6 +89,19 @@ describe("POST /api/leads", () => {
     expect(errorSpy).toHaveBeenCalled();
   });
 
+  it("ignores non-HTTPS or loopback LEAD_WEBHOOK_URL without calling fetch", async () => {
+    vi.stubEnv("LEAD_WEBHOOK_URL", "http://127.0.0.1:8080/internal");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await POST(leadRequest());
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
   it("returns 502 in production when database storage fails", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.values.mockRejectedValue(new Error("database down"));
