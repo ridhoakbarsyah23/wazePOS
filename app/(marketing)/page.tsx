@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { MarketingPage } from "@/components/marketing/marketing-page";
 import { getMarketingStructuredData, serializeJsonLd } from "@/shared/marketing/marketing-seo";
-import { getWhatsAppUrl, siteConfig } from "@/shared/config/site";
+import { getPlanWhatsAppUrl, getWhatsAppUrl, siteConfig } from "@/shared/config/site";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -32,6 +32,10 @@ export default function Home() {
         trialUrl={siteConfig.trialUrl}
         whatsappGeneralUrl={getWhatsAppUrl("general")}
         whatsappTrialUrl={getWhatsAppUrl("trial")}
+        whatsappPricingUrls={{
+          tumbuh: getPlanWhatsAppUrl("tumbuh"),
+          bisnis: getPlanWhatsAppUrl("bisnis"),
+        }}
       />
     </>
   );

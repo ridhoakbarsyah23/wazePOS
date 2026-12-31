@@ -9,9 +9,9 @@ import { useMarketingMotion } from "@/components/marketing/use-marketing-motion"
 import { trackEvent } from "@/shared/marketing/analytics";
 import { marketingFaqs } from "@/shared/marketing/marketing-content";
 import {
-  formatPlanAnnualPrice,
   getMarketingPlanCards,
   getPlanFeatureComparison,
+  type PlanId,
 } from "@/shared/billing/plans";
 import "./marketing-landing.css";
 
@@ -19,6 +19,7 @@ type MarketingPageProps = {
   trialUrl: string;
   whatsappGeneralUrl: string;
   whatsappTrialUrl: string;
+  whatsappPricingUrls?: Record<PlanId, string>;
 };
 
 type IconName =
@@ -350,6 +351,32 @@ const showcaseScreens = [
 ] as const;
 
 const pricingPlans = getMarketingPlanCards();
+
+const pricingOfferCopy: Record<
+  PlanId,
+  {
+    kicker: string;
+    headline: string;
+    note: string;
+    cta: string;
+    compareSubtitle: string;
+  }
+> = {
+  tumbuh: {
+    kicker: "Untuk 1 gerai UMKM",
+    headline: "Harga Spesial UMKM",
+    note: "Gratis uji coba 7 hari & konsultasi — tanya promo terbaru via WhatsApp",
+    cta: "Tanya Harga wazePOS Tumbuh",
+    compareSubtitle: "1 Gerai · UMKM",
+  },
+  bisnis: {
+    kicker: "Untuk usaha berkembang",
+    headline: "Penawaran Khusus Bisnis",
+    note: "Termasuk pendampingan setup & harga terbaik untuk multi-gerai",
+    cta: "Dapatkan Penawaran Bisnis",
+    compareSubtitle: "Hingga 5 Gerai",
+  },
+};
 const featureComparison = getPlanFeatureComparison();
 
 function TrackedLink({
@@ -394,6 +421,7 @@ export function MarketingPage({
   trialUrl,
   whatsappGeneralUrl,
   whatsappTrialUrl,
+  whatsappPricingUrls,
 }: MarketingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroScreen, setHeroScreen] = useState<"Kasir" | "Dasbor">("Kasir");
@@ -927,9 +955,9 @@ export function MarketingPage({
         <section className="lp-section lp-section--stone" id="harga" data-motion="harga">
           <div className="lp-container">
             <div className="lp-section-head" data-reveal>
-              <span className="lp-kicker">Harga transparan, tahunan</span>
+              <span className="lp-kicker">Penawaran fleksibel untuk UMKM</span>
               <h2 className="lp-display">
-                Dua paket. <span>Tanpa biaya tersembunyi.</span>
+                Dua paket. <span>Sesuai skala usaha Anda.</span>
               </h2>
               <p>
                 wazePOS Tumbuh untuk satu gerai yang ingin operasional rapi. wazePOS Bisnis untuk
@@ -939,56 +967,59 @@ export function MarketingPage({
             </div>
 
             <div className="lp-pricing-grid">
-              {pricingPlans.map((plan) => (
-                <article
-                  key={plan.id}
-                  data-reveal
-                  className={
-                    plan.popular ? "lp-plan-card lp-plan-card--featured" : "lp-plan-card"
-                  }
-                >
-                  <div className="lp-plan-top">
-                    <div>
-                      <span className="lp-plan-kicker lp-mono">Paket tahunan</span>
-                      <h3 className="lp-display">{plan.name}</h3>
-                    </div>
-                    {plan.popular && <span className="lp-plan-badge">Paling Populer</span>}
-                  </div>
-
-                  <p className="lp-plan-desc">{plan.description}</p>
-
-                  <div className="lp-plan-price-row">
-                    <div className="lp-plan-price">
-                      <strong className="lp-mono">{plan.price}</strong>
-                      <span>/tahun</span>
-                    </div>
-                    <p className="lp-plan-note">{plan.priceNote}</p>
-                  </div>
-
-                  <ul className="lp-plan-list">
-                    {plan.features.map((feature) => (
-                      <li key={feature}>
-                        <span className="lp-plan-check" aria-hidden="true">
-                          <Icon name="check" size={12} />
-                        </span>
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  <TrackedLink
-                    href={`/register?plan=${plan.id}`}
-                    event="click_try_free"
+              {pricingPlans.map((plan) => {
+                const offer = pricingOfferCopy[plan.id];
+                return (
+                  <article
+                    key={plan.id}
+                    data-reveal
                     className={
-                      plan.popular
-                        ? "lp-btn lp-btn--light lp-btn--lg lp-btn--full"
-                        : "lp-btn lp-btn--primary lp-btn--lg lp-btn--full"
+                      plan.popular ? "lp-plan-card lp-plan-card--featured" : "lp-plan-card"
                     }
                   >
-                    {plan.cta} <Icon name="arrow" size={16} />
-                  </TrackedLink>
-                </article>
-              ))}
+                    <div className="lp-plan-top">
+                      <div>
+                        <span className="lp-plan-kicker lp-mono">{offer.kicker}</span>
+                        <h3 className="lp-display">{plan.name}</h3>
+                      </div>
+                      {plan.popular && <span className="lp-plan-badge">Paling Populer</span>}
+                    </div>
+
+                    <p className="lp-plan-desc">{plan.description}</p>
+
+                    <div className="lp-plan-price-row">
+                      <div className="lp-plan-price">
+                        <strong>{offer.headline}</strong>
+                      </div>
+                      <p className="lp-plan-note">{offer.note}</p>
+                    </div>
+
+                    <ul className="lp-plan-list">
+                      {plan.features.map((feature) => (
+                        <li key={feature}>
+                          <span className="lp-plan-check" aria-hidden="true">
+                            <Icon name="check" size={12} />
+                          </span>
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <TrackedLink
+                      href={whatsappPricingUrls?.[plan.id] ?? whatsappGeneralUrl}
+                      event="click_whatsapp"
+                      className={
+                        plan.popular
+                          ? "lp-btn lp-btn--light lp-btn--lg lp-btn--full"
+                          : "lp-btn lp-btn--primary lp-btn--lg lp-btn--full"
+                      }
+                      external
+                    >
+                      <Icon name="whatsapp" size={18} /> {offer.cta} <Icon name="arrow" size={16} />
+                    </TrackedLink>
+                  </article>
+                );
+              })}
             </div>
 
             {/* Comparison Table */}
@@ -1035,11 +1066,11 @@ export function MarketingPage({
                         <th scope="col">Fitur</th>
                         <th scope="col" style={{ width: 190 }}>
                           Tumbuh
-                          <small className="lp-mono">{formatPlanAnnualPrice("tumbuh")}/thn</small>
+                          <small className="lp-mono">{pricingOfferCopy.tumbuh.compareSubtitle}</small>
                         </th>
                         <th scope="col" className="lp-compare-col-featured" style={{ width: 190 }}>
                           Bisnis
-                          <small className="lp-mono">{formatPlanAnnualPrice("bisnis")}/thn</small>
+                          <small className="lp-mono">{pricingOfferCopy.bisnis.compareSubtitle}</small>
                         </th>
                       </tr>
                     </thead>
@@ -1092,8 +1123,8 @@ export function MarketingPage({
             <p className="lp-pricing-note" data-reveal>
               <Icon name="shield" size={16} />
               <span>
-                Harga berlaku untuk satu tahun. Silakan konfirmasikan ketentuan pajak dan
-                ketersediaan fitur sebelum berlangganan.
+                Dapatkan penawaran harga terbaik, uji coba gratis 7 hari, dan rekomendasi paket
+                sesuai kebutuhan gerai Anda langsung via WhatsApp.
               </span>
             </p>
           </div>
