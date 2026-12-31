@@ -1,7 +1,9 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { UserRound } from "lucide-react";
+import { AppFooter } from "@/components/shared/app-footer";
 import { AppHeader } from "@/components/shared/app-header";
 import { ProfileManager } from "@/components/account/profile-manager";
+import { PageContainer, PageHeader } from "@/components/ui/page-shell";
 import { db } from "@/db";
 import { account } from "@/db/schema";
 import { requireDashboardAccess } from "@/server/access/dashboard-access";
@@ -45,28 +47,23 @@ export default async function ProfilePage() {
       allowDarkMode={allowDarkMode}
       plan={normalizePlan(currentSubscription?.plan)}
     >
-      <section className="mx-auto w-[min(1080px,calc(100%-24px))] py-6 sm:w-[min(1080px,calc(100%-40px))] sm:py-10 animate-page-enter">
-        <header className="flex items-start gap-3">
-          <span className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-2xl border border-[#cfe0d7] bg-white text-[#187c59]">
-            <UserRound className="size-5" />
-          </span>
-          <div>
-            <h1 className="m-0 text-2xl font-extrabold tracking-[-0.7px] text-[#17211d] sm:text-3xl">Profil Akun</h1>
-            <p className="m-0 mt-1 text-sm leading-6 text-[#6c7a73]">Perbarui identitas pribadi dan kelola keamanan akun Anda.</p>
-          </div>
-        </header>
+      <PageContainer size="narrow" className="space-y-6">
+        <PageHeader
+          icon={<UserRound className="size-5" />}
+          kicker="Akun & Keamanan"
+          title="Profil Akun"
+          description="Perbarui identitas pribadi dan kelola keamanan akun Anda."
+        />
 
-        <div className="mt-6">
-          <ProfileManager
-            initialName={session.user.name}
-            email={session.user.email}
-            roleLabel={roleLabel}
-            businessName={membership.businessName}
-            canChangePassword={credentialAccount.length > 0}
-          />
-        </div>
-      </section>
+        <ProfileManager
+          initialName={session.user.name}
+          email={session.user.email}
+          roleLabel={roleLabel}
+          businessName={membership.businessName}
+          canChangePassword={credentialAccount.length > 0}
+        />
+      </PageContainer>
+      <AppFooter businessName={membership.businessName} />
     </AppHeader>
   );
 }
-

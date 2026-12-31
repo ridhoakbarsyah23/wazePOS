@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { isMidtransConfigured, isMidtransProduction } from "@/server/billing/midtrans";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,7 @@ export async function GET() {
     siteUrlHttps: isHttpsUrl(siteUrl),
     passwordResetEmail,
     trialReminderCron: hasValue(process.env.CRON_SECRET),
-    bankTransfer: hasProductionBankAccount(),
+    bankTransfer: hasProductionBankAccount() || isMidtransConfigured(),
     platformAdminAllowlist: hasAdminAllowlist(process.env.PLATFORM_ADMIN_EMAILS),
   };
   const environment = {
@@ -67,6 +68,10 @@ export async function GET() {
     authSecret: hasValue(process.env.BETTER_AUTH_SECRET),
     authUrl: process.env.BETTER_AUTH_URL ?? null,
     siteUrl: siteUrl ?? null,
+    midtrans: {
+      configured: isMidtransConfigured(),
+      mode: isMidtransConfigured() ? (isMidtransProduction() ? "production" : "sandbox") : null,
+    },
     productionReadiness,
   };
   const requiredEnvironmentReady =

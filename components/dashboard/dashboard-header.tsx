@@ -12,6 +12,7 @@ import {
   Store,
 } from "lucide-react";
 import { DashboardClock } from "@/components/dashboard/dashboard-clock";
+import { Button } from "@/components/ui/button";
 import { isPlanId, plans } from "@/shared/billing/plans";
 
 export type PeriodKey = "today" | "7d" | "30d";
@@ -62,91 +63,92 @@ export function DashboardHeader({
     });
   }
 
-  const cashierHref =
-    selectedOutletSlug
-      ? `/pos/${encodeURIComponent(selectedOutletSlug)}`
-      : selectedOutletId !== "all"
-        ? `/pos?outlet=${encodeURIComponent(selectedOutletId)}`
+  const cashierHref = selectedOutletSlug
+    ? `/pos/${encodeURIComponent(selectedOutletSlug)}`
+    : selectedOutletId !== "all"
+      ? `/pos?outlet=${encodeURIComponent(selectedOutletId)}`
       : "/pos";
   const planLabel = isPlanId(currentPlan) ? plans[currentPlan].name : currentPlan.toUpperCase();
 
   return (
-    <div className="dash-warung space-y-4 animate-page-enter">
-      {/* Buku kas harian: sapaan + status toko */}
-      <div className="dash-card relative overflow-hidden rounded-3xl border border-[#dfe8e3] bg-white p-5 shadow-[0_8px_30px_rgba(16,65,48,.05)] sm:p-6">
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-1.5 bg-[#198760]" aria-hidden="true" />
-
-        <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-          {/* Sapaan & meta gerai */}
-          <div className="min-w-0 space-y-2.5 pl-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="dash-kicker">
-                <span className="dash-live-dot" aria-hidden="true" />
-                Buku kas harian
-              </span>
-              <DashboardClock />
-            </div>
-
-            <div className="min-w-0">
-              <h1 className="truncate text-2xl font-black tracking-tight text-[#15211d] sm:text-3xl">
-                Halo, {userName}
-              </h1>
-              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-[#627069] sm:text-sm">
-                <Store className="size-3.5 shrink-0 text-[#198760]" aria-hidden="true" />
-                <span className="font-bold text-[#15211d]">{businessName}</span>
-                <span aria-hidden="true">·</span>
-                <span>{selectedOutletId === "all" ? "Semua gerai" : activeOutletName}</span>
-                <span aria-hidden="true">·</span>
-                {trialDaysRemaining !== null && trialDaysRemaining !== undefined ? (
-                  <span className="inline-flex items-center gap-1 font-bold text-amber-900">
-                    <Crown className="size-3.5 text-amber-600" aria-hidden="true" />
-                    <span>
-                      Trial {planLabel} · sisa {trialDaysRemaining} hari
-                    </span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 font-bold text-emerald-800">
-                    <CheckCircle2 className="size-3.5 text-emerald-600" aria-hidden="true" />
-                    <span>{planLabel} aktif</span>
-                  </span>
-                )}
-              </p>
-            </div>
+    <header className="dash-warung space-y-4">
+      {/* Open Editorial Top Row */}
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="dash-kicker font-mono">
+              <span className="dash-live-dot" aria-hidden="true" />
+              Buku kas harian
+            </span>
+            <DashboardClock />
           </div>
 
-          {/* Aksi utama kasir */}
-          <div className="grid shrink-0 grid-cols-2 gap-2.5 pl-2 sm:flex sm:flex-wrap sm:items-center lg:pl-0">
-            <button
-              type="button"
-              disabled={isPending}
-              onClick={handleRefresh}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#dbe5df] bg-white px-3 text-xs font-bold text-[#627069] shadow-xs transition-colors duration-200 hover:border-[#b8d6c7] hover:bg-[#f7faf8] hover:text-[#15211d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/30 disabled:cursor-wait disabled:opacity-60 sm:px-4"
-              title="Perbarui data terbaru"
-            >
-              <RotateCw className={`size-3.5 ${isPending ? "animate-spin text-[#198760]" : ""}`} aria-hidden="true" />
-              <span>{isPending ? "Memuat..." : "Perbarui"}</span>
-            </button>
+          <h1 className="m-0 truncate font-display text-[30px] font-normal leading-[1.12] tracking-[-0.015em] text-ink sm:text-[38px]">
+            Halo, {userName}
+          </h1>
 
-            <Link
-              href={cashierHref}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#198760] px-3 text-xs font-extrabold text-white shadow-[0_4px_16px_rgba(25,135,96,.35)] transition-colors duration-200 hover:bg-[#147554] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/40 focus-visible:ring-offset-2 sm:px-5"
-            >
+          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-ink-muted sm:text-sm">
+            <span className="inline-flex items-center gap-1.5 font-bold text-ink">
+              <Store className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+              <span>{businessName}</span>
+            </span>
+            <span aria-hidden="true" className="text-ink-subtle">
+              ·
+            </span>
+            <span>{selectedOutletId === "all" ? "Semua gerai" : activeOutletName}</span>
+            <span aria-hidden="true" className="text-ink-subtle">
+              ·
+            </span>
+            {trialDaysRemaining !== null && trialDaysRemaining !== undefined ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2.5 py-0.5 text-xs font-bold text-warning">
+                <Crown className="size-3" aria-hidden="true" />
+                <span>
+                  Trial {planLabel} · sisa {trialDaysRemaining} hari
+                </span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full border border-brand-soft-border bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand-deep">
+                <CheckCircle2 className="size-3" aria-hidden="true" />
+                <span>{planLabel} aktif</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Action Cluster */}
+        <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending}
+            onClick={handleRefresh}
+            className="h-10 text-xs"
+            title="Perbarui data terbaru"
+          >
+            <RotateCw
+              className={`size-3.5 ${isPending ? "animate-spin text-brand" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{isPending ? "Memuat..." : "Perbarui"}</span>
+          </Button>
+
+          <Button asChild className="h-10 text-xs sm:px-5">
+            <Link href={cashierHref}>
               <ShoppingCart className="size-4" aria-hidden="true" />
               <span>Buka Kasir POS</span>
             </Link>
-          </div>
+          </Button>
         </div>
       </div>
 
-      {/* Filter kas: periode + gerai */}
-      <div className="dash-card flex flex-col gap-3 rounded-2xl border border-[#dfe8e3] bg-white p-2.5 shadow-xs sm:px-4 md:flex-row md:items-center md:justify-between">
-        {/* Periode kas */}
+      {/* Sleek Floating Command Toolbar: Period + Outlet */}
+      <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-card p-2 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between sm:px-3">
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="sr-only">Pilih periode laporan</legend>
           <div
             role="radiogroup"
             aria-label="Pilih periode laporan"
-            className="flex w-full items-center gap-1 overflow-x-auto rounded-xl border border-[#dbe5df] bg-[#f8faf9] p-1 [scrollbar-width:none] md:w-auto"
+            className="inline-flex w-full items-center gap-1 rounded-xl bg-subtle p-1 sm:w-auto"
           >
             {(
               [
@@ -164,10 +166,10 @@ export function DashboardHeader({
                   aria-checked={active}
                   disabled={isPending}
                   onClick={() => navigateFilter(option.key, selectedOutletId)}
-                  className={`shrink-0 cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/30 disabled:cursor-wait disabled:opacity-60 ${
+                  className={`flex-1 shrink-0 cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 disabled:cursor-wait disabled:opacity-60 sm:flex-none ${
                     active
-                      ? "border border-[#cce4d7] bg-white text-[#198760] shadow-xs"
-                      : "text-[#627069] hover:bg-white hover:text-[#15211d]"
+                      ? "bg-[#083f30] text-white shadow-xs dark:bg-brand"
+                      : "text-ink-muted hover:bg-card hover:text-ink"
                   }`}
                 >
                   {option.label}
@@ -178,20 +180,20 @@ export function DashboardHeader({
         </fieldset>
 
         {showOutletFilter && (
-          <div className="flex w-full items-center gap-2 md:w-auto">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
             <label
               htmlFor="dashboard-outlet-filter"
-              className="hidden shrink-0 text-xs font-bold text-[#627069] md:inline"
+              className="hidden shrink-0 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ink-subtle md:inline"
             >
-              Gerai:
+              Gerai
             </label>
-            <div className="relative min-w-0 flex-1 md:flex-none">
+            <div className="relative min-w-0 flex-1 sm:flex-none">
               <select
                 id="dashboard-outlet-filter"
                 value={selectedOutletId}
                 disabled={isPending}
                 onChange={(e) => navigateFilter(selectedPeriod, e.target.value)}
-                className="h-10 w-full cursor-pointer appearance-none rounded-xl border border-[#dbe5df] bg-[#f8faf9] pl-9 pr-8 text-xs font-bold text-[#15211d] transition-colors duration-200 hover:border-[#198760] focus:border-[#198760] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/30 disabled:cursor-wait disabled:opacity-60 md:w-auto"
+                className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-line bg-subtle pl-9 pr-8 text-xs font-bold text-ink transition-colors duration-150 hover:border-brand/50 focus:border-brand focus:bg-card focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
               >
                 <option value="all">Semua gerai</option>
                 {outlets.map((o) => (
@@ -200,12 +202,18 @@ export function DashboardHeader({
                   </option>
                 ))}
               </select>
-              <Store className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#198760]" aria-hidden="true" />
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#8b9991]" aria-hidden="true" />
+              <Store
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-brand"
+                aria-hidden="true"
+              />
+              <ChevronDown
+                className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink-subtle"
+                aria-hidden="true"
+              />
             </div>
           </div>
         )}
       </div>
-    </div>
+    </header>
   );
 }

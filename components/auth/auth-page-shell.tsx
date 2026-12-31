@@ -1,7 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+
+type AuthAsidePoint = {
+  num: string;
+  label: string;
+  detail: string;
+};
 
 type AuthPageShellProps = {
   eyebrow: string;
@@ -10,8 +16,31 @@ type AuthPageShellProps = {
   footerText: string;
   footerLinkLabel: string;
   footerHref: string;
+  asideEyebrow?: string;
+  asideTitle?: string;
+  asideDescription?: string;
+  asidePoints?: AuthAsidePoint[];
+  wide?: boolean;
   children: ReactNode;
 };
+
+const defaultAsidePoints: AuthAsidePoint[] = [
+  {
+    num: "01",
+    label: "Transaksi cepat",
+    detail: "Cari SKU, lampirkan member, dan cetak struk 58/80mm dari browser.",
+  },
+  {
+    num: "02",
+    label: "Stok & arus kas",
+    detail: "Persediaan bergerak otomatis dan pengeluaran harian tercatat rapi.",
+  },
+  {
+    num: "03",
+    label: "Laporan owner",
+    detail: "Omzet, produk terlaris, dan performa cabang langsung terbaca.",
+  },
+];
 
 export function AuthPageShell({
   eyebrow,
@@ -20,84 +49,148 @@ export function AuthPageShell({
   footerText,
   footerLinkLabel,
   footerHref,
+  asideEyebrow = "Aplikasi Kasir Web",
+  asideTitle = "Operasional lebih rapi, keputusan lebih pasti.",
+  asideDescription = "Satu ruang kerja untuk melayani transaksi kasir, memantau stok, dan membaca laporan harian tanpa rekap manual.",
+  asidePoints = defaultAsidePoints,
+  wide = false,
   children,
 }: AuthPageShellProps) {
   return (
-    <main className="auth-responsive-page auth-pro-max relative isolate flex min-h-dvh flex-col items-center overflow-x-clip bg-[#eef5f1] px-3 py-6 text-[#15211d] min-[380px]:px-4 sm:px-6 sm:py-10">
-      <div aria-hidden="true" className="absolute -left-24 -top-24 -z-10 size-72 rounded-full bg-[#8ee0b6]/30 blur-3xl motion-reduce:hidden" />
-      <div aria-hidden="true" className="absolute -bottom-32 -right-24 -z-10 size-80 rounded-full bg-[#198760]/15 blur-3xl motion-reduce:hidden" />
+    <main className="auth-pro-max min-h-dvh bg-[#faf9f5] text-[#14201c] lg:grid lg:grid-cols-[440px_minmax(0,1fr)] xl:grid-cols-[480px_minmax(0,1fr)]">
+      {/* Left Architectural Brand Rail (Desktop >= 1024px) */}
+      <aside className="hidden flex-col justify-between border-r border-[#0e523f] bg-[#073d2f] px-10 py-10 text-white lg:flex xl:px-12 xl:py-12">
+        <div className="flex items-center justify-between gap-4">
+          <Link
+            href="/#beranda"
+            className="inline-flex w-fit items-center gap-2.5 rounded-lg text-xl font-extrabold tracking-[-0.03em] text-white outline-none focus-visible:ring-2 focus-visible:ring-[#7ce4b5]"
+          >
+            <span className="grid size-9 place-items-center overflow-hidden rounded-[9px] border border-white/15 bg-white">
+              <Image src="/logo.png" alt="" width={36} height={36} sizes="36px" priority />
+            </span>
+            <span>
+              waze<span className="text-[#7ce4b5]">POS</span>
+            </span>
+          </Link>
+        </div>
 
-      <section className="auth-responsive-shell auth-pro-max-card m-auto grid w-full min-w-0 max-w-[480px] overflow-hidden rounded-[20px] border border-[#d9e7e0] bg-white shadow-[0_28px_80px_rgba(15,74,53,.13)] min-[380px]:max-w-[520px] min-[380px]:rounded-[24px] lg:max-w-[1040px] lg:grid-cols-[0.9fr_1.1fr] lg:rounded-[32px]">
-        <aside className="auth-responsive-aside relative hidden min-w-0 overflow-hidden bg-[linear-gradient(150deg,#073d2f_0%,#106348_58%,#198760_100%)] p-10 text-white lg:flex lg:flex-col lg:justify-between lg:gap-10 xl:p-12">
-          <div aria-hidden="true" className="absolute -right-24 -top-16 size-72 rounded-full border border-white/10" />
-          <div aria-hidden="true" className="absolute -bottom-28 -left-20 size-72 rounded-full bg-white/6" />
-          <div aria-hidden="true" className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(rgba(255,255,255,.8)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.8)_1px,transparent_1px)] [background-size:34px_34px]" />
+        <div className="my-auto py-10">
+          <span className="auth-mono inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#7ce4b5]">
+            <span aria-hidden="true" className="h-[1.5px] w-5 bg-[#7ce4b5]" />
+            {asideEyebrow}
+          </span>
+          <h2 className="auth-display mt-4 mb-3 text-[34px] font-normal leading-[1.1] tracking-[-0.015em] text-white xl:text-[38px]">
+            {asideTitle}
+          </h2>
+          <p className="m-0 max-w-[36ch] text-sm leading-7 text-[#bdd8cc]">
+            {asideDescription}
+          </p>
 
-          <Link href="/#beranda" className="relative inline-flex w-fit min-w-0 items-center gap-3 text-2xl font-extrabold tracking-[-1px] text-white">
-            <Image src="/logo.png" alt="" width={40} height={40} sizes="40px" className="size-10 shrink-0 rounded-[11px] object-contain shadow-lg shadow-black/10" priority />
-            <span className="auth-brand">waze<span className="text-[#9ce4bf]">POS</span></span>
+          <dl className="m-0 mt-9 divide-y divide-white/14 border-y border-white/14">
+            {asidePoints.map((point) => (
+              <div
+                key={point.num}
+                className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 py-4"
+              >
+                <dt className="auth-mono text-[11px] font-bold text-[#7ce4b5] pt-0.5">
+                  {point.num}
+                </dt>
+                <dd className="m-0">
+                  <strong className="block text-[13.5px] font-bold text-white">
+                    {point.label}
+                  </strong>
+                  <span className="mt-0.5 block text-xs leading-5 text-[#b5d2c5]">
+                    {point.detail}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 border-t border-white/12 pt-5 text-xs text-[#9ec0b1]">
+          <span className="auth-mono text-[11px]">wazePOS · Jual. Pantau. Tumbuh.</span>
+          <Link
+            href="/privacy"
+            className="font-semibold text-[#c8e3d6] transition hover:text-white hover:underline underline-offset-4"
+          >
+            Privasi
+          </Link>
+        </div>
+      </aside>
+
+      {/* Right Workspace Column */}
+      <div className="flex min-h-dvh min-w-0 flex-col">
+        {/* Top Utility Bar */}
+        <header className="flex items-center justify-between gap-4 border-b border-[#e4eae6] bg-[#faf9f5]/90 px-5 py-4 sm:px-8 lg:px-12">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/#beranda"
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg text-xs font-bold text-[#4a5c54] transition hover:text-[#147554] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#198760]"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              <span>Beranda</span>
+            </Link>
+          </div>
+
+          <Link
+            href="/#beranda"
+            aria-label="wazePOS — Beranda"
+            className="flex items-center gap-2 text-lg font-extrabold tracking-[-0.03em] text-[#14201c] lg:hidden"
+          >
+            <span className="grid size-7 place-items-center overflow-hidden rounded-md border border-[#dde5e0] bg-white">
+              <Image src="/logo.png" alt="" width={28} height={28} sizes="28px" />
+            </span>
+            <span>
+              waze<span className="text-[#198760]">POS</span>
+            </span>
           </Link>
 
-          <div className="relative max-w-[330px]">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#bdebd3]">
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
-              Sistem kasir untuk UMKM
-            </span>
-            <h2 className="auth-display mb-4 mt-5 text-[36px] font-normal leading-[1.08] tracking-[-0.5px] text-white">
-              Operasional lebih rapi, keputusan lebih pasti.
-            </h2>
-            <p className="m-0 text-sm leading-7 text-[#cce5da]">
-              Kelola transaksi, stok, dan laporan usaha melalui satu ruang kerja yang sederhana.
-            </p>
-
-            <div className="mt-8 grid gap-3">
-              {["Transaksi tercatat otomatis", "Stok lebih mudah dipantau", "Laporan siap ditinjau"].map((item) => (
-                <div key={item} className="auth-check flex items-center gap-3 text-xs font-bold text-[#e3f4ec]">
-                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-white/12 text-[#a9e6c9]">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-3.5 fill-none stroke-current" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>
-                  </span>
-                  {item}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <p className="auth-mono relative m-0 text-[11px] font-semibold tracking-wide text-[#a9cdbd]">
-            Penjualan / Inventori / Laporan
-          </p>
-        </aside>
-
-        <div className="auth-responsive-content mx-auto w-full min-w-0 max-w-[520px] p-5 min-[380px]:p-6 sm:p-8 lg:mx-0 lg:max-w-none lg:p-10">
-          <div className="grid min-w-0 grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2 lg:flex lg:justify-start">
-            <Link href="/#beranda" aria-label="Kembali ke beranda" className="auth-pro-max-back grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-[#dce7e1] bg-white text-[#607068] transition duration-200 hover:-translate-y-px hover:border-[#9fcbb5] hover:bg-[#f1f8f4] hover:text-[#147554] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#198760]/15 motion-reduce:transform-none">
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-            </Link>
-            <Link href="/#beranda" className="auth-responsive-mobile-brand flex min-w-0 items-center justify-center gap-2 text-xl font-extrabold tracking-[-.8px] text-[#15211d] lg:hidden">
-              <Image src="/logo.png" alt="" width={32} height={32} sizes="32px" className="size-8 shrink-0 rounded-lg object-contain" />
-              <span className="truncate">waze<span className="text-[#198760]">POS</span></span>
-            </Link>
-            <span aria-hidden="true" className="size-10 shrink-0 lg:hidden" />
-          </div>
-
-          <header className="mt-6 min-w-0">
-            <span className="auth-kicker inline-flex min-w-0 items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#198760] min-[380px]:tracking-[0.14em]">
-              <span className="auth-kicker-dot" aria-hidden="true" />
-              <span className="min-w-0">{eyebrow}</span>
-            </span>
-            <h1 className="auth-display mb-2.5 mt-2.5 min-w-0 text-balance text-[26px] font-normal leading-tight tracking-[-0.5px] text-[#14231d] min-[380px]:text-[28px] sm:text-[30px] lg:text-[32px]">{title}</h1>
-            <p className="m-0 min-w-0 max-w-md text-pretty text-sm leading-6 text-[#66756e]">{description}</p>
-          </header>
-
-          {children}
-
-          <p className="mb-0 mt-5 min-w-0 border-t border-[#e7ede9] pt-5 text-center text-xs leading-5 text-[#6a7770] sm:mt-6 sm:text-sm">
+          <p className="m-0 hidden text-xs font-medium text-[#5a6a62] sm:block">
             {footerText}{" "}
-            <Link href={footerHref} className="font-extrabold text-[#147554] underline decoration-[#9bcab2] underline-offset-4 transition duration-200 hover:text-[#0d5e42]">
+            <Link
+              href={footerHref}
+              className="font-bold text-[#147554] underline decoration-[#a5ceb9] underline-offset-4 transition hover:text-[#073d2f]"
+            >
               {footerLinkLabel}
             </Link>
           </p>
+        </header>
+
+        {/* Centered Editorial Form Area */}
+        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
+          <section
+            className={`w-full min-w-0 ${wide ? "max-w-[580px]" : "max-w-[440px]"}`}
+          >
+            <div className="rounded-2xl border border-[#dfe6e2] bg-white p-6 shadow-[0_1px_3px_rgba(15,45,34,0.04),0_12px_32px_rgba(15,45,34,0.04)] sm:p-8 lg:border-[#e3e9e5] lg:p-9">
+              <header className="min-w-0">
+                <span className="auth-mono inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#147554]">
+                  <span aria-hidden="true" className="h-[1.5px] w-4 bg-[#147554]" />
+                  <span>{eyebrow}</span>
+                </span>
+                <h1 className="auth-display mt-3 mb-2 text-balance text-[28px] font-normal leading-[1.12] tracking-[-0.015em] text-[#14201c] sm:text-[32px]">
+                  {title}
+                </h1>
+                <p className="m-0 max-w-[46ch] text-pretty text-sm leading-6 text-[#5a6a62]">
+                  {description}
+                </p>
+              </header>
+
+              {children}
+
+              <p className="mb-0 mt-6 border-t border-[#ebf0ed] pt-5 text-center text-xs leading-5 text-[#5a6a62] sm:text-sm">
+                {footerText}{" "}
+                <Link
+                  href={footerHref}
+                  className="font-bold text-[#147554] underline decoration-[#a5ceb9] underline-offset-4 transition hover:text-[#073d2f]"
+                >
+                  {footerLinkLabel}
+                </Link>
+              </p>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </main>
   );
 }

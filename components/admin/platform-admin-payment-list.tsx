@@ -231,8 +231,8 @@ export function PlatformAdminPaymentList({
                       </td>
                       <td className="max-w-[220px] px-5 py-4">
                         <p className="m-0 truncate font-mono text-xs text-[#15211d] dark:text-white" title={item.providerOrderId}>{item.providerOrderId}</p>
-                        <p className="mt-1 truncate text-xs text-[#627069] dark:text-[#a3a3a3]">transfer bank{item.senderBank ? ` · ${item.senderBank}` : ""}</p>
-                        {item.proofUploaded ? (
+                        <p className="mt-1 truncate text-xs text-[#627069] dark:text-[#a3a3a3]">{item.provider === "midtrans" ? `Midtrans${item.senderBank ? ` · ${item.senderBank}` : ""}` : `transfer bank${item.senderBank ? ` · ${item.senderBank}` : ""}`}</p>
+                        {item.provider === "midtrans" ? (item.status === "pending" ? <p className="mt-1 text-xs font-bold text-amber-700 dark:text-amber-300">Menunggu Midtrans</p> : null) : item.proofUploaded ? (
                           <p className="mt-1 text-xs font-bold text-[#106348] dark:text-[#62d6a5]">Bukti terlampir</p>
                         ) : item.status === "pending" ? (
                           <p className="mt-1 text-xs font-bold text-amber-700 dark:text-amber-300">Belum ada bukti</p>

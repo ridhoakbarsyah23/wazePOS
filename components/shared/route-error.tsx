@@ -18,23 +18,25 @@ export function RouteError({ error, retry, pageName, description }: RouteErrorPr
   }, [error, pageName]);
 
   return (
-    <main className="flex min-h-dvh flex-col bg-[#f4faf7] text-[#15211d]">
-      <header className="border-b border-[#dfe8e3] bg-white px-5 py-4 shadow-xs">
-        <Link href="/dashboard" className="text-lg font-black tracking-[-0.6px] text-[#106348]">
-          wazePOS
+    <main className="flex min-h-dvh flex-col bg-canvas text-ink">
+      <header className="border-b border-line bg-card px-5 py-4">
+        <Link href="/dashboard" className="text-lg font-extrabold tracking-tight text-ink">
+          waze<span className="text-brand">POS</span>
         </Link>
       </header>
       <div className="grid flex-1 place-items-center p-5 sm:p-8">
-        <section className="w-full max-w-lg rounded-3xl border border-[#f0d6bd] bg-white p-7 text-center shadow-[0_18px_50px_rgba(16,65,48,.1)] sm:p-9">
-          <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#fff0e5] text-[#a35f12]">
+        <section className="w-full max-w-lg rounded-2xl border border-warning-border bg-card p-7 text-center shadow-[var(--shadow-card)] sm:p-9">
+          <div className="mx-auto grid size-13 place-items-center rounded-2xl border border-warning-border bg-warning-soft text-warning">
             <AlertTriangle className="size-6" />
           </div>
-          <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#a35f12]">
+          <p className="mt-5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-warning">
             Data belum dapat ditampilkan
           </p>
-          <h1 className="mt-2 text-2xl font-black tracking-[-0.7px]">Kendala pada {pageName}</h1>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-[#627069]">{description}</p>
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+          <h1 className="mt-2 text-2xl font-extrabold tracking-[-0.025em] text-ink">
+            Kendala pada {pageName}
+          </h1>
+          <p className="mx-auto mt-2.5 max-w-md text-sm leading-6 text-ink-muted">{description}</p>
+          <div className="mt-7 flex flex-col justify-center gap-2.5 sm:flex-row">
             <Button type="button" onClick={() => retry()}>
               <RefreshCw className="size-4" /> Coba Lagi
             </Button>

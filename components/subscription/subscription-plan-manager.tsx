@@ -1,8 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, CheckCircle2, Copy, CreditCard, Crown, LoaderCircle, UploadCloud } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  Crown,
+  ExternalLink,
+  LoaderCircle,
+  RefreshCw,
+  UploadCloud,
+  Zap,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,6 +49,7 @@ const includedFeatures: Record<PlanId, string[]> = {
 type PendingOrder = {
   paymentId: string;
   orderId: string;
+  provider: string;
   plan: PlanId;
   amount: number;
   proofUploaded: boolean;
@@ -55,6 +67,23 @@ type CheckoutResponse = {
   reused?: boolean;
 };
 
+type MidtransCheckoutResponse = {
+  message?: string;
+  paymentId?: string;
+  orderId?: string;
+  amount?: number;
+  token?: string;
+  redirectUrl?: string;
+  alreadyPaid?: boolean;
+};
+
+type MidtransSyncResponse = {
+  status?: string;
+  orderId?: string;
+  synced?: boolean;
+  message?: string;
+};
+
 function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`;
 }
@@ -64,6 +93,10 @@ export function SubscriptionPlanManager({
   canChangePlan,
   subscriptionStatus,
   paymentConfigured,
+  midtransConfigured = false,
+  midtransMode = "sandbox",
+  paymentReturnStatus = null,
+  paymentReturnOrderId = null,
   destination,
   initialPending,
 }: {
@@ -71,21 +104,122 @@ export function SubscriptionPlanManager({
   canChangePlan: boolean;
   subscriptionStatus: "trialing" | "active" | "past_due" | "cancelled" | "missing";
   paymentConfigured: boolean;
+  midtransConfigured?: boolean;
+  midtransMode?: "production" | "sandbox";
+  paymentReturnStatus?: string | null;
+  paymentReturnOrderId?: string | null;
   destination: BankTransferDestination;
   initialPending: PendingOrder | null;
 }) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const autoSyncedRef = useRef(false);
   const [activePlan, setActivePlan] = useState(initialPlan);
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [checkoutPending, setCheckoutPending] = useState(false);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [midtransPending, setMidtransPending] = useState(false);
+  const [syncPending, setSyncPending] = useState(false);
+  const isPaidActive = subscriptionStatus === "active";
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
+    paymentReturnStatus === "error" && !isPaidActive
+      ? {
+          type: "error",
+          text: "Pembayaran di Midtrans dibatalkan atau gagal. Anda dapat mencoba kembali kapan saja.",
+        }
+      : null,
+  );
   const [pendingOrder, setPendingOrder] = useState<PendingOrder | null>(initialPending);
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [senderBank, setSenderBank] = useState(initialPending?.senderBank ?? "");
   const [senderAccountName, setSenderAccountName] = useState(initialPending?.senderAccountName ?? "");
   const [uploadPending, setUploadPending] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  async function syncMidtransStatus(orderId?: string) {
+    if (!midtransConfigured || syncPending) return;
+    setSyncPending(true);
+    try {
+      const response = await fetch("/api/subscription/midtrans/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(orderId ? { orderId } : {}),
+      });
+      const payload = (await response.json()) as MidtransSyncResponse;
+      if (!response.ok) {
+        setMessage({
+          type: "error",
+          text: payload.message ?? "Status pembayaran Midtrans belum berhasil diperiksa.",
+        });
+        return;
+      }
+
+      if (payload.status === "paid" || payload.status === "expired" || payload.status === "failed") {
+        setPendingOrder(null);
+      }
+
+      setMessage({
+        type: payload.status === "failed" || payload.status === "expired" ? "error" : "success",
+        text: payload.message ?? "Status pembayaran diperbarui.",
+      });
+      router.refresh();
+    } catch {
+      setMessage({ type: "error", text: "Tidak dapat terhubung ke server." });
+    } finally {
+      setSyncPending(false);
+    }
+  }
+
+  useEffect(() => {
+    if (autoSyncedRef.current) return;
+    if (!midtransConfigured || isPaidActive) return;
+    if (paymentReturnStatus !== "finish" && paymentReturnStatus !== "pending") return;
+
+    const targetOrderId =
+      paymentReturnOrderId ??
+      (initialPending?.provider === "midtrans" ? initialPending.orderId : undefined);
+    if (!targetOrderId) return;
+
+    autoSyncedRef.current = true;
+    let active = true;
+
+    void fetch("/api/subscription/midtrans/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId: targetOrderId }),
+    })
+      .then(async (response) => {
+        const payload = (await response.json()) as MidtransSyncResponse;
+        if (!active) return;
+        if (!response.ok) {
+          setMessage({
+            type: "error",
+            text: payload.message ?? "Status pembayaran Midtrans belum berhasil diperiksa.",
+          });
+          return;
+        }
+        if (
+          payload.status === "paid" ||
+          payload.status === "expired" ||
+          payload.status === "failed"
+        ) {
+          setPendingOrder(null);
+        }
+        setMessage({
+          type: payload.status === "failed" || payload.status === "expired" ? "error" : "success",
+          text: payload.message ?? "Status pembayaran diperbarui.",
+        });
+        router.refresh();
+      })
+      .catch(() => {
+        if (active) {
+          setMessage({ type: "error", text: "Tidak dapat terhubung ke server." });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialPending, isPaidActive, midtransConfigured, paymentReturnOrderId, paymentReturnStatus, router]);
 
   async function changePlan(plan: PlanId) {
     if (subscriptionStatus === "active" || plan === activePlan) return;
@@ -117,6 +251,62 @@ export function SubscriptionPlanManager({
     }
   }
 
+  async function startMidtransCheckout() {
+    if (!midtransConfigured || subscriptionStatus === "active") return;
+    setMidtransPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/subscription/midtrans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ plan: activePlan }),
+      });
+      const payload = (await response.json()) as MidtransCheckoutResponse;
+      if (!response.ok) {
+        setMessage({
+          type: "error",
+          text: payload.message ?? "Transaksi Midtrans belum berhasil dibuat.",
+        });
+        return;
+      }
+
+      if (payload.alreadyPaid) {
+        setPendingOrder(null);
+        setMessage({
+          type: "success",
+          text: payload.message ?? "Pembayaran sebelumnya sudah berhasil. Paket Anda aktif.",
+        });
+        router.refresh();
+        return;
+      }
+
+      if (!payload.redirectUrl || !payload.paymentId || !payload.orderId) {
+        setMessage({ type: "error", text: "Tautan pembayaran Midtrans tidak valid." });
+        return;
+      }
+
+      setPendingOrder({
+        paymentId: payload.paymentId,
+        orderId: payload.orderId,
+        provider: "midtrans",
+        plan: activePlan,
+        amount: payload.amount ?? plans[activePlan].annualPrice,
+        proofUploaded: false,
+        senderBank: null,
+        senderAccountName: null,
+      });
+      setMessage({
+        type: "success",
+        text: "Mengalihkan Anda ke halaman pembayaran resmi Midtrans...",
+      });
+      window.location.assign(payload.redirectUrl);
+    } catch {
+      setMessage({ type: "error", text: "Tidak dapat terhubung ke server." });
+    } finally {
+      setMidtransPending(false);
+    }
+  }
+
   async function startCheckout() {
     if (!paymentConfigured || subscriptionStatus === "active") return;
     setCheckoutPending(true);
@@ -135,6 +325,7 @@ export function SubscriptionPlanManager({
       setPendingOrder({
         paymentId: payload.paymentId,
         orderId: payload.orderId,
+        provider: "bank_transfer",
         plan: activePlan,
         amount: payload.amount ?? plans[activePlan].annualPrice,
         proofUploaded: payload.proofUploaded ?? false,
@@ -200,8 +391,16 @@ export function SubscriptionPlanManager({
         setMessage({ type: "error", text: payload.message ?? "Bukti transfer belum berhasil diunggah." });
         return;
       }
-      setPendingOrder({ ...pendingOrder, proofUploaded: true, senderBank: senderBank.trim(), senderAccountName: senderAccountName.trim() });
-      setMessage({ type: "success", text: payload.message ?? "Bukti transfer diterima dan menunggu verifikasi admin." });
+      setPendingOrder({
+        ...pendingOrder,
+        proofUploaded: true,
+        senderBank: senderBank.trim(),
+        senderAccountName: senderAccountName.trim(),
+      });
+      setMessage({
+        type: "success",
+        text: payload.message ?? "Bukti transfer diterima dan menunggu verifikasi admin.",
+      });
       router.refresh();
     } catch {
       setMessage({ type: "error", text: "Tidak dapat terhubung ke server." });
@@ -220,8 +419,11 @@ export function SubscriptionPlanManager({
     }
   }
 
-  const isPaidActive = subscriptionStatus === "active";
-  const showProofPanel = pendingOrder && pendingOrder.plan === activePlan;
+  const showProofPanel =
+    pendingOrder && pendingOrder.provider === "bank_transfer" && pendingOrder.plan === activePlan;
+  const showMidtransPendingPanel =
+    pendingOrder && pendingOrder.provider === "midtrans" && midtransConfigured;
+  const busy = Boolean(pendingPlan) || checkoutPending || midtransPending || syncPending;
 
   return (
     <div>
@@ -285,7 +487,7 @@ export function SubscriptionPlanManager({
                 <Button
                   className="w-full"
                   variant={active ? "secondary" : "default"}
-                  disabled={active || isPaidActive || Boolean(pendingPlan)}
+                  disabled={active || isPaidActive || busy}
                   onClick={() => void changePlan(planId)}
                 >
                   {pending ? (
@@ -303,10 +505,27 @@ export function SubscriptionPlanManager({
                     ? "Paket aktif tidak dapat diubah"
                     : `Pilih ${plan.name}`}
                 </Button>
+                {active && !isPaidActive && midtransConfigured && (
+                  <Button
+                    className="mt-2 w-full"
+                    disabled={busy}
+                    onClick={() => void startMidtransCheckout()}
+                  >
+                    {midtransPending ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <Zap />
+                    )}
+                    {midtransPending
+                      ? "Menyiapkan Midtrans..."
+                      : `Bayar otomatis ${plan.name} (Midtrans)`}
+                  </Button>
+                )}
                 {active && !isPaidActive && (
                   <Button
                     className="mt-2 w-full"
-                    disabled={!paymentConfigured || checkoutPending || Boolean(pendingPlan)}
+                    variant={midtransConfigured ? "outline" : "default"}
+                    disabled={!paymentConfigured || busy}
                     onClick={() => void startCheckout()}
                   >
                     {checkoutPending ? (
@@ -327,23 +546,69 @@ export function SubscriptionPlanManager({
         })}
       </div>
 
+      {showMidtransPendingPanel && !isPaidActive && (
+        <Card className="mt-5">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base">Pembayaran otomatis via Midtrans</CardTitle>
+              <Badge variant={midtransMode === "production" ? "default" : "warning"}>
+                {midtransMode === "production" ? "Midtrans Live" : "Midtrans Sandbox"}
+              </Badge>
+            </div>
+            <CardDescription>
+              Pesanan {pendingOrder.orderId} sebesar {formatRupiah(pendingOrder.amount)} sedang
+              menunggu pembayaran. Paket akan aktif otomatis begitu pembayaran diterima Midtrans.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={busy}
+              onClick={() => void syncMidtransStatus(pendingOrder.orderId)}
+            >
+              {syncPending ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+              {syncPending ? "Memeriksa status..." : "Cek status pembayaran"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => void startMidtransCheckout()}
+            >
+              {midtransPending ? <LoaderCircle className="animate-spin" /> : <ExternalLink />}
+              Buat sesi pembayaran baru
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {showProofPanel && !isPaidActive && (
         <Card className="mt-5">
           <CardHeader>
             <CardTitle className="text-base">Pembayaran via transfer bank</CardTitle>
             <CardDescription>
-              Transfer tepat {formatRupiah(pendingOrder.amount)} ke rekening resmi, lalu unggah bukti agar admin dapat memverifikasi dan mengaktifkan paket.
+              Transfer tepat {formatRupiah(pendingOrder.amount)} ke rekening resmi, lalu unggah
+              bukti agar admin dapat memverifikasi dan mengaktifkan paket.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-2xl border border-[#dfe8e3] bg-[#f9fcfa] p-4">
-              <p className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[#627069]">Rekening tujuan</p>
+              <p className="m-0 text-xs font-bold uppercase tracking-[0.08em] text-[#627069]">
+                Rekening tujuan
+              </p>
               <p className="mt-2 text-lg font-extrabold text-[#15211d]">
                 {destination.bank} {destination.accountNumber}
               </p>
               <p className="m-0 mt-1 text-sm text-[#42534c]">a.n. {destination.accountName}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => void copyAccountNumber()}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void copyAccountNumber()}
+                >
                   <Copy /> {copied ? "Tersalin" : "Salin nomor rekening"}
                 </Button>
                 <Badge variant="secondary">Order {pendingOrder.orderId}</Badge>
@@ -385,20 +650,41 @@ export function SubscriptionPlanManager({
                 onChange={(event) => handleProofFile(event.target.files?.[0])}
               />
               <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
                   <UploadCloud /> Pilih gambar
                 </Button>
-                {proofPreview && <span className="text-xs font-semibold text-[#106348]">Gambar siap diunggah</span>}
+                {proofPreview && (
+                  <span className="text-xs font-semibold text-[#106348]">
+                    Gambar siap diunggah
+                  </span>
+                )}
               </div>
               {proofPreview && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={proofPreview} alt="Pratinjau bukti transfer" className="mt-2 max-h-64 rounded-xl border border-[#dfe8e3] object-contain" />
+                <img
+                  src={proofPreview}
+                  alt="Pratinjau bukti transfer"
+                  className="mt-2 max-h-64 rounded-xl border border-[#dfe8e3] object-contain"
+                />
               )}
             </div>
 
-            <Button className="w-full sm:w-auto" disabled={uploadPending} onClick={() => void uploadProof()}>
+            <Button
+              className="w-full sm:w-auto"
+              disabled={uploadPending}
+              onClick={() => void uploadProof()}
+            >
               {uploadPending ? <LoaderCircle className="animate-spin" /> : <UploadCloud />}
-              {uploadPending ? "Mengunggah bukti..." : pendingOrder.proofUploaded ? "Perbarui bukti transfer" : "Unggah bukti transfer"}
+              {uploadPending
+                ? "Mengunggah bukti..."
+                : pendingOrder.proofUploaded
+                ? "Perbarui bukti transfer"
+                : "Unggah bukti transfer"}
             </Button>
           </CardContent>
         </Card>

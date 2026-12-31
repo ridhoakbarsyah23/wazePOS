@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BarChart3,
   Boxes,
+  ChevronDown,
   Contact,
   Crown,
   History,
@@ -41,20 +42,31 @@ export type AppHeaderProps = {
   children?: React.ReactNode;
 };
 
+type NavGroupKey = "operations" | "catalog" | "finance" | "workspace";
+
 type NavItem = {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  group: NavGroupKey;
   roles: Array<"owner" | "admin" | "cashier">;
   planFeature?: PlanFeature;
   badge: string | null;
 };
+
+const navGroups: Array<{ key: NavGroupKey; label: string }> = [
+  { key: "operations", label: "Operasional" },
+  { key: "catalog", label: "Katalog & Stok" },
+  { key: "finance", label: "Keuangan & Pelanggan" },
+  { key: "workspace", label: "Bisnis" },
+];
 
 const navItems: NavItem[] = [
   {
     href: "/dashboard",
     label: "Dashboard",
     icon: LayoutDashboard,
+    group: "operations",
     roles: ["owner", "admin"],
     badge: null,
   },
@@ -62,21 +74,15 @@ const navItems: NavItem[] = [
     href: "/pos",
     label: "Kasir POS",
     icon: ShoppingCart,
+    group: "operations",
     roles: ["owner", "admin", "cashier"],
     badge: "Terminal",
-  },
-  {
-    href: "/cashflow",
-    label: "Arus Kas",
-    icon: Wallet,
-    roles: ["owner", "admin"],
-    planFeature: "cashflow",
-    badge: "Bisnis",
   },
   {
     href: "/transactions",
     label: "Riwayat",
     icon: History,
+    group: "operations",
     roles: ["owner", "admin", "cashier"],
     badge: null,
   },
@@ -84,6 +90,7 @@ const navItems: NavItem[] = [
     href: "/products",
     label: "Produk",
     icon: Package,
+    group: "catalog",
     roles: ["owner", "admin"],
     badge: null,
   },
@@ -91,6 +98,7 @@ const navItems: NavItem[] = [
     href: "/categories",
     label: "Kategori",
     icon: Tag,
+    group: "catalog",
     roles: ["owner", "admin"],
     badge: null,
   },
@@ -98,14 +106,25 @@ const navItems: NavItem[] = [
     href: "/inventory",
     label: "Stok",
     icon: Boxes,
+    group: "catalog",
     roles: ["owner", "admin"],
     planFeature: "inventoryStock",
     badge: null,
   },
   {
+    href: "/cashflow",
+    label: "Arus Kas",
+    icon: Wallet,
+    group: "finance",
+    roles: ["owner", "admin"],
+    planFeature: "cashflow",
+    badge: "Bisnis",
+  },
+  {
     href: "/reports",
     label: "Laporan",
     icon: BarChart3,
+    group: "finance",
     roles: ["owner", "admin"],
     planFeature: "onscreenReports",
     badge: null,
@@ -114,6 +133,7 @@ const navItems: NavItem[] = [
     href: "/customers",
     label: "Pelanggan",
     icon: Contact,
+    group: "finance",
     roles: ["owner", "admin"],
     planFeature: "customerLookup",
     badge: null,
@@ -122,6 +142,7 @@ const navItems: NavItem[] = [
     href: "/staff",
     label: "Karyawan",
     icon: Users,
+    group: "workspace",
     roles: ["owner", "admin"],
     planFeature: "staffManagement",
     badge: null,
@@ -130,6 +151,7 @@ const navItems: NavItem[] = [
     href: "/subscription",
     label: "Paket",
     icon: Crown,
+    group: "workspace",
     roles: ["owner"],
     badge: null,
   },
@@ -137,6 +159,7 @@ const navItems: NavItem[] = [
     href: "/settings",
     label: "Pengaturan",
     icon: Settings,
+    group: "workspace",
     roles: ["owner", "admin"],
     badge: null,
   },
@@ -161,66 +184,80 @@ function SidebarNavLinks({
   onWarm: (href: string) => void;
   onItemClick?: () => void;
 }) {
+  const groupedSections = navGroups
+    .map((group) => ({
+      ...group,
+      items: visibleNav.filter((item) => item.group === group.key),
+    }))
+    .filter((group) => group.items.length > 0);
+
   return (
-    <nav className="space-y-1 px-3 py-2" aria-label="Navigasi Menu">
-      {visibleNav.map((item) => {
-        const isActive =
-          pathname === item.href ||
-          (item.href !== "/dashboard" && pathname.startsWith(item.href));
-        const isPendingNav = navigatingTo === item.href;
-        const Icon = item.icon;
-        const itemHref =
-          item.href === "/pos" && activeOutletSlug
-            ? `/pos/${encodeURIComponent(activeOutletSlug)}`
-            : activeOutletId && activeOutletId !== "all"
-              ? `${item.href}?outlet=${encodeURIComponent(activeOutletId)}`
-              : item.href;
+    <nav className="space-y-5 px-3 py-4" aria-label="Navigasi Menu">
+      {groupedSections.map((section) => (
+        <div key={section.key} className="space-y-1">
+          <p className="m-0 px-3 pb-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#7ab59c]">
+            {section.label}
+          </p>
+          <div className="space-y-0.5">
+            {section.items.map((item) => {
+              const isActive =
+                pathname === item.href ||
+                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+              const isPendingNav = navigatingTo === item.href;
+              const Icon = item.icon;
+              const itemHref =
+                item.href === "/pos" && activeOutletSlug
+                  ? `/pos/${encodeURIComponent(activeOutletSlug)}`
+                  : activeOutletId && activeOutletId !== "all"
+                    ? `${item.href}?outlet=${encodeURIComponent(activeOutletId)}`
+                    : item.href;
 
-        return (
-          <Link
-            key={item.href}
-            href={itemHref}
-            onPointerEnter={() => onWarm(itemHref)}
-            onClick={() => {
-              if (!isActive) onNavigate(item.href);
-              if (onItemClick) onItemClick();
-            }}
-            className={`group relative flex items-center justify-between rounded-xl px-3.5 py-2 text-sm font-bold transition-all duration-150 active:scale-[0.98] ${
-              isActive
-                ? "bg-[#198760] text-white shadow-md shadow-[#198760]/20 scale-[1.01]"
-                : "text-[#455850] hover:bg-[#eef6f2] hover:text-[#147554] dark:text-[#d4ded8] dark:hover:bg-[#242424] dark:hover:text-[#62d6a5]"
-            } ${isPendingNav ? "opacity-80 ring-2 ring-[#23a473]/30" : ""}`}
-          >
-            <div className="flex items-center gap-2.5">
-              <span
-                className={`grid size-7 place-items-center rounded-lg transition-colors ${
-                  isActive
-                    ? "bg-white/15 text-white"
-                    : "bg-[#f2f7f4] text-[#198760] group-hover:bg-[#198760] group-hover:text-white dark:bg-[#202020] dark:text-[#62d6a5] dark:group-hover:bg-[#198760] dark:group-hover:text-white"
-                }`}
-              >
-                <Icon className="size-4" />
-              </span>
-              <span>{item.label}</span>
-            </div>
+              return (
+                <Link
+                  key={item.href}
+                  href={itemHref}
+                  onPointerEnter={() => onWarm(itemHref)}
+                  onClick={() => {
+                    if (!isActive) onNavigate(item.href);
+                    if (onItemClick) onItemClick();
+                  }}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`group relative flex items-center justify-between rounded-xl px-2.5 py-2 text-[13px] font-bold transition-all duration-150 ${
+                    isActive
+                      ? "bg-white text-[#073d2f] shadow-[0_6px_18px_rgba(0,0,0,0.2)] dark:bg-[#198760] dark:text-white"
+                      : "text-[#d2ebe0] hover:bg-white/10 hover:text-white"
+                  } ${isPendingNav ? "opacity-80 ring-2 ring-[#62d6a5]/50" : ""}`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`grid size-7 shrink-0 place-items-center rounded-lg transition-colors duration-150 ${
+                        isActive
+                          ? "bg-[#eaf7f0] text-[#147554] dark:bg-white/18 dark:text-white"
+                          : "bg-white/8 text-[#8ce3bc] group-hover:bg-white/14 group-hover:text-white"
+                      }`}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </div>
 
-            {/* Badges or active dot */}
-            {item.badge ? (
-              <span
-                className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
-                  isActive
-                    ? "bg-white/20 text-white"
-                    : "bg-[#eaf7f0] text-[#198760] group-hover:bg-[#198760]/10 dark:bg-[#202020] dark:text-[#62d6a5] dark:group-hover:bg-[#198760]/20"
-                }`}
-              >
-                {item.badge}
-              </span>
-            ) : isActive ? (
-              <span className="size-2 rounded-full bg-white animate-pulse" />
-            ) : null}
-          </Link>
-        );
-      })}
+                  {item.badge ? (
+                    <span
+                      className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
+                        isActive
+                          ? "bg-[#eaf7f0] text-[#106348] dark:bg-white/18 dark:text-white"
+                          : "border border-white/15 bg-white/10 text-[#a8ebd0]"
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }
@@ -246,14 +283,13 @@ export function AppHeader({
   const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
   const warmedRoutes = useRef(new Set<string>());
 
-  // Reset status turunan saat render (pola resmi React "adjusting state when props change"):
-  // drawer tertutup & progress bar dibersihkan begitu pindah halaman.
   if (mobileOpen && mobileOpenAt !== pathname) {
     setMobileOpen(false);
   }
   if (
     navigatingTo &&
-    (pathname === navigatingTo || (navigatingTo !== "/dashboard" && pathname.startsWith(navigatingTo)))
+    (pathname === navigatingTo ||
+      (navigatingTo !== "/dashboard" && pathname.startsWith(navigatingTo)))
   ) {
     setNavigatingTo(null);
   }
@@ -269,14 +305,28 @@ export function AppHeader({
     : activeOutletId && activeOutletId !== "all"
       ? `/pos?outlet=${encodeURIComponent(activeOutletId)}`
       : "/pos";
+  const isOnPos = pathname === "/pos" || pathname.startsWith("/pos/");
+  const activeNav = visibleNav.find(
+    (item) =>
+      pathname === item.href ||
+      (item.href !== "/dashboard" && pathname.startsWith(item.href)),
+  );
+  const currentSectionLabel =
+    activeNav?.label ??
+    (pathname.startsWith("/profile")
+      ? "Profil Akun"
+      : pathname.startsWith("/sales")
+        ? "Detail Struk"
+        : "Ruang Kerja");
+  const ActiveSectionIcon = activeNav?.icon ?? Store;
+  const homeHref = role === "cashier" ? cashierHref : "/dashboard";
+  const userInitial = (userName ?? businessName).trim().charAt(0).toUpperCase() || "W";
 
   function handleNavigate(href: string) {
     setNavigatingTo(href);
   }
 
   function warmRoute(href: string) {
-    // Prefetch selektif: hanya /pos (rute kasir paling sering dibuka).
-    // Prefetch semua nav menjalankan query server tiap hover = beban sia-sia.
     if (href !== "/pos" && !href.startsWith("/pos/") && !href.startsWith("/pos?")) return;
     if (warmedRoutes.current.has(href)) return;
     warmedRoutes.current.add(href);
@@ -318,68 +368,76 @@ export function AppHeader({
   }[role];
   const RoleIcon = roleIcon;
 
-  // Reset status navigasi saat pindah halaman ditangani di atas (render-phase).
-
   return (
-    <div data-dashboard-shell className="min-h-dvh flex flex-col lg:flex-row bg-[#f4faf7] text-[#15211d] dark:bg-[#050505] dark:text-[#f5f5f5]">
+    <div
+      data-dashboard-shell
+      className="flex min-h-dvh flex-col bg-canvas text-ink dark:bg-[#050505] dark:text-[#f5f5f5] lg:flex-row"
+    >
       {/* Top Animated Route Progress Bar */}
       {navigatingTo && (
-        <div className="fixed top-0 left-0 right-0 h-[2.5px] overflow-hidden bg-transparent z-[100] pointer-events-none">
-          <div className="h-full w-full bg-linear-to-r from-[#23a473] via-[#198760] to-[#073d2f] animate-nav-progress shadow-[0_0_10px_rgba(35,164,115,0.8)]" />
+        <div className="pointer-events-none fixed left-0 right-0 top-0 z-[100] h-[2.5px] overflow-hidden bg-transparent">
+          <div className="h-full w-full animate-nav-progress bg-linear-to-r from-[#62d6a5] via-[#23a473] to-[#147554] shadow-[0_0_10px_rgba(35,164,115,0.8)]" />
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* 1. DESKTOP PERMANENT SIDEBAR (>= 1024px)                  */}
-      {/* ========================================================= */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 z-40 border-r border-[#dfe8e3] bg-white shadow-[2px_0_12px_rgba(16,65,48,0.03)] dark:border-[#303030] dark:bg-[#0d0d0d] dark:shadow-none">
+      {/* 1. DESKTOP SIGNATURE DARK-EMERALD SIDEBAR RAIL (>= 1024px) */}
+      <aside className="z-40 hidden border-r border-white/10 bg-[radial-gradient(260px_200px_at_0%_0%,rgba(98,214,165,0.18),transparent_72%),linear-gradient(180deg,var(--rail-bg)_0%,var(--rail-bg-deep)_100%)] text-[var(--rail-ink)] lg:fixed lg:inset-y-0 lg:flex lg:w-[264px] lg:flex-col">
         {/* Brand Header */}
-        <div className="px-4 py-4 border-b border-[#edf3f0] dark:border-[#303030]">
+        <div className="border-b border-white/10 px-4 py-4">
           <Link
-            href="/dashboard"
-            className="flex items-center gap-2.5 transition-transform hover:scale-[1.02] active:scale-95"
-            aria-label="Dashboard wazePOS"
+            href={homeHref}
+            className="flex items-center gap-2.5 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#62d6a5]/50"
+            aria-label="Beranda wazePOS"
           >
-            <span className="relative size-9 shrink-0 overflow-hidden rounded-xl shadow-sm shadow-[#198760]/30">
+            <span className="relative size-9 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white shadow-sm">
               <Image src="/logo.png" alt="Logo wazePOS" fill sizes="36px" className="object-cover" />
             </span>
             <div className="min-w-0">
-              <span className="block text-lg font-extrabold leading-tight tracking-[-0.6px] text-[#15211d] dark:text-white">
-                waze<span className="text-[#198760]">POS</span>
+              <span className="block text-[18px] font-extrabold leading-tight tracking-[-0.03em] text-white">
+                waze<span className="text-[#72e5b2]">POS</span>
               </span>
-              <span className="block truncate text-xs font-semibold text-[#627069] dark:text-[#a3a3a3]">
+              <span className="block truncate text-xs font-semibold text-[#b6d6c7]">
                 {businessName}
               </span>
             </div>
           </Link>
 
-          {/* Outlet Switcher (if multi-outlet available) */}
+          {/* Outlet Switcher inside Dark Rail */}
           {outlets.length > 1 && (
             <div className="mt-3.5">
-              <label className="text-[11px] font-bold text-[#71857c] uppercase tracking-wider block mb-1 flex items-center gap-1 dark:text-[#a3a3a3]">
-                <Store className="size-3 text-[#198760]" /> Gerai Aktif
-              </label>
-              <select
-                value={activeOutletId ?? "all"}
-                onChange={(e) => changeOutlet(e.target.value)}
-                className="w-full h-9 rounded-xl border border-[#dbe5df] bg-[#f7faf8] px-2.5 text-xs font-bold text-[#15211d] outline-none transition focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10 dark:border-[#303030] dark:bg-[#151515] dark:text-white"
+              <label
+                htmlFor="sidebar-outlet-switcher"
+                className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8bc9ae]"
               >
-                <option value="all">Semua Gerai</option>
-                {outlets.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
+                <Store className="size-3 text-[#72e5b2]" aria-hidden="true" /> Gerai Aktif
+              </label>
+              <div className="relative">
+                <select
+                  id="sidebar-outlet-switcher"
+                  value={activeOutletId ?? "all"}
+                  onChange={(e) => changeOutlet(e.target.value)}
+                  className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-white/15 bg-white/10 pl-3 pr-8 text-xs font-bold text-white outline-none transition hover:border-white/30 focus:border-[#72e5b2] focus:bg-white/14"
+                >
+                  <option value="all" className="bg-[#083f30] text-white">
+                    Semua Gerai
                   </option>
-                ))}
-              </select>
+                  {outlets.map((item) => (
+                    <option key={item.id} value={item.id} className="bg-[#083f30] text-white">
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#b6d6c7]"
+                />
+              </div>
             </div>
           )}
         </div>
 
         {/* Scrollable Nav Area */}
-        <div className="flex-1 overflow-y-auto py-1.5">
-          <div className="px-4 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wider text-[#8fa199] dark:text-[#737373]">
-            Menu Utama
-          </div>
+        <div className="flex-1 overflow-y-auto">
           <SidebarNavLinks
             visibleNav={visibleNav}
             pathname={pathname}
@@ -390,20 +448,21 @@ export function AppHeader({
             onWarm={warmRoute}
           />
 
-          {/* Trial Alert Card in Desktop Sidebar */}
+          {/* Trial Alert Card in Desktop Rail */}
           {typeof trialDaysRemaining === "number" && trialDaysRemaining > 0 && (
-            <div className="mx-3 mb-3 mt-2 rounded-xl border border-amber-200/80 bg-linear-to-b from-amber-50 to-orange-50/60 p-2.5 text-amber-900 shadow-xs dark:border-amber-900/40 dark:bg-none dark:bg-[#20170b] dark:text-amber-200">
-              <div className="flex items-center gap-1.5 text-xs font-bold">
-                <span className="flex size-2 rounded-full bg-amber-500 animate-pulse" />
+            <div className="mx-3 mb-3 mt-1 rounded-xl border border-amber-300/25 bg-amber-400/12 p-3 text-amber-100">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
+                <span className="size-2 rounded-full bg-amber-300" aria-hidden="true" />
                 <span>Masa Uji Coba Trial</span>
               </div>
-              <p className="mt-1 text-xs text-amber-800 leading-snug dark:text-amber-200">
-                Tersisa <strong>{trialDaysRemaining} hari lagi</strong>. Aktifkan paket untuk operasional tanpa jeda.
+              <p className="m-0 mt-1 text-xs leading-relaxed text-amber-100/90">
+                Tersisa <strong>{trialDaysRemaining} hari lagi</strong>. Aktifkan paket untuk
+                operasional tanpa jeda.
               </p>
               {role === "owner" && (
                 <Link
                   href="/subscription"
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-[#8c5b24] hover:underline dark:text-amber-300"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-amber-200 underline-offset-2 hover:underline"
                 >
                   <span>Pilih Paket</span>
                   <ArrowRight className="size-3" />
@@ -421,91 +480,85 @@ export function AppHeader({
           allowDarkMode={allowDarkMode}
           showSettings={role !== "cashier"}
           onNavigate={handleNavigate}
+          tone="rail"
         />
       </aside>
 
-      {/* ========================================================= */}
-      {/* 2. MOBILE TOP NAV BAR (< 1024px)                          */}
-      {/* ========================================================= */}
-      <header className="lg:hidden sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#dfe8e3] bg-white/95 px-4 backdrop-blur-md dark:border-[#303030] dark:bg-[#0d0d0d]/95">
-        <div className="flex items-center gap-3">
+      {/* 2. MOBILE DARK-EMERALD TOP NAV BAR (< 1024px) */}
+      <header className="sticky top-0 z-30 flex h-15 items-center justify-between border-b border-white/10 bg-[var(--rail-bg)] px-3.5 text-white shadow-sm lg:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={() => openMobileDrawer()}
-            className="h-10 w-10 p-0 text-[#15211d] hover:bg-[#eaf7f0] dark:text-white dark:hover:bg-[#242424]"
+            className="size-9 text-white hover:bg-white/12 hover:text-white"
             aria-label="Buka menu navigasi"
           >
-            <Menu className="size-6 text-[#198760]" />
+            <Menu className="size-5 text-[#72e5b2]" />
           </Button>
 
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <span className="grid size-8 place-items-center rounded-lg bg-[#198760] text-white shadow-xs">
-              <LayoutDashboard className="size-4" />
+          <Link href={homeHref} className="flex min-w-0 items-center gap-2">
+            <span className="relative size-8 shrink-0 overflow-hidden rounded-lg border border-white/20 bg-white">
+              <Image src="/logo.png" alt="Logo wazePOS" fill sizes="32px" className="object-cover" />
             </span>
             <div className="min-w-0">
-              <span className="block text-base font-extrabold leading-none tracking-[-0.6px] text-[#15211d] dark:text-white">
-                waze<span className="text-[#198760]">POS</span>
+              <span className="block text-sm font-extrabold leading-tight tracking-[-0.03em] text-white">
+                waze<span className="text-[#72e5b2]">POS</span>
               </span>
-              <span className="block truncate text-[10px] font-semibold text-[#627069] dark:text-[#a3a3a3]">
+              <span className="block truncate text-[11px] font-semibold text-[#b6d6c7]">
                 {businessName}
               </span>
             </div>
           </Link>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Quick Kasir POS button on mobile */}
-          <Button asChild size="sm" className="h-8 gap-1 text-xs">
-            <Link href={cashierHref}>
-              <ShoppingCart className="size-3.5" />
-              <span>Kasir</span>
-            </Link>
-          </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href={cashierHref}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-extrabold text-[#073d2f] shadow-xs transition hover:bg-[#eaf7f0]"
+          >
+            <ShoppingCart className="size-3.5 text-[#198760]" />
+            <span>Kasir</span>
+          </Link>
         </div>
       </header>
 
       {/* Mobile Trial Top Warning Bar */}
       {typeof trialDaysRemaining === "number" && trialDaysRemaining > 0 && (
-        <aside className="lg:hidden border-b border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-900 flex items-center justify-between dark:border-amber-900/40 dark:bg-[#20170b] dark:text-amber-200">
+        <aside className="flex items-center justify-between border-b border-warning-border bg-warning-soft px-4 py-1.5 text-[11px] font-semibold text-warning lg:hidden">
           <div className="flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span className="size-1.5 rounded-full bg-amber-500" aria-hidden="true" />
             <span>Trial sisa {trialDaysRemaining} hari</span>
           </div>
           {role === "owner" && (
-            <Link href="/subscription" className="font-bold underline text-amber-950 dark:text-amber-300">
+            <Link href="/subscription" className="font-extrabold underline underline-offset-2">
               Upgrade
             </Link>
           )}
         </aside>
       )}
 
-      {/* ========================================================= */}
-      {/* 3. MOBILE SLIDE-OVER DRAWER SHEET                         */}
-      {/* ========================================================= */}
+      {/* 3. MOBILE DARK-EMERALD SLIDE-OVER DRAWER SHEET */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex animate-in fade-in duration-200">
-          {/* Backdrop overlay */}
+        <div className="fixed inset-0 z-50 flex animate-in fade-in duration-200 lg:hidden">
           <div
             onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs transition-opacity"
             aria-hidden="true"
           />
 
-          {/* Drawer Content */}
-          <div className="relative flex w-64 max-w-[84vw] flex-col bg-white shadow-2xl animate-in slide-in-from-left duration-250 dark:bg-[#0d0d0d]">
-            {/* Drawer Header */}
-            <div className="flex items-center justify-between border-b border-[#edf3f0] px-4 py-3 dark:border-[#303030]">
-              <div className="flex items-center gap-2.5">
-                <span className="relative size-8 shrink-0 overflow-hidden rounded-xl shadow-xs">
+          <div className="relative flex w-72 max-w-[85vw] flex-col bg-[linear-gradient(180deg,var(--rail-bg)_0%,var(--rail-bg-deep)_100%)] text-white shadow-2xl animate-in slide-in-from-left duration-250">
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="relative size-8 shrink-0 overflow-hidden rounded-lg border border-white/20 bg-white">
                   <Image src="/logo.png" alt="Logo wazePOS" fill sizes="32px" className="object-cover" />
                 </span>
-                <div>
-                  <span className="block text-base font-extrabold tracking-tight text-[#15211d] dark:text-white">
-                    waze<span className="text-[#198760]">POS</span>
+                <div className="min-w-0">
+                  <span className="block text-base font-extrabold leading-tight tracking-tight text-white">
+                    waze<span className="text-[#72e5b2]">POS</span>
                   </span>
-                  <span className="block truncate text-[11px] text-[#627069] dark:text-[#a3a3a3]">
+                  <span className="block truncate text-[11px] text-[#b6d6c7]">
                     {businessName}
                   </span>
                 </div>
@@ -513,41 +566,51 @@ export function AppHeader({
 
               <Button
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => setMobileOpen(false)}
-                className="h-8 w-8 p-0 text-[#627069] dark:text-[#a3a3a3] dark:hover:bg-[#242424]"
+                className="size-8 text-[#b6d6c7] hover:bg-white/10 hover:text-white"
                 aria-label="Tutup menu"
               >
-                <X className="size-5" />
+                <X className="size-4.5" />
               </Button>
             </div>
 
-            {/* Drawer Outlet Switcher */}
             {outlets.length > 1 && (
-              <div className="px-4 py-2 border-b border-[#edf3f0] dark:border-[#303030]">
-                <label className="text-[11px] font-bold text-[#71857c] uppercase tracking-wider block mb-1 dark:text-[#a3a3a3]">
+              <div className="border-b border-white/10 px-4 py-3">
+                <label
+                  htmlFor="mobile-outlet-switcher"
+                  className="mb-1 block font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8bc9ae]"
+                >
                   Gerai
                 </label>
-                <select
-                  value={activeOutletId ?? "all"}
-                  onChange={(e) => {
-                    changeOutlet(e.target.value);
-                    setMobileOpen(false);
-                  }}
-                  className="w-full h-9 rounded-xl border border-[#dbe5df] bg-[#f7faf8] px-2.5 text-xs font-bold text-[#15211d] outline-none dark:border-[#303030] dark:bg-[#151515] dark:text-white"
-                >
-                  <option value="all">Semua Gerai</option>
-                  {outlets.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
+                <div className="relative">
+                  <select
+                    id="mobile-outlet-switcher"
+                    value={activeOutletId ?? "all"}
+                    onChange={(e) => {
+                      changeOutlet(e.target.value);
+                      setMobileOpen(false);
+                    }}
+                    className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-white/15 bg-white/10 pl-3 pr-8 text-xs font-bold text-white outline-none"
+                  >
+                    <option value="all" className="bg-[#083f30] text-white">
+                      Semua Gerai
                     </option>
-                  ))}
-                </select>
+                    {outlets.map((item) => (
+                      <option key={item.id} value={item.id} className="bg-[#083f30] text-white">
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#b6d6c7]"
+                  />
+                </div>
               </div>
             )}
 
-            {/* Drawer Navigation Links */}
-            <div className="flex-1 overflow-y-auto py-2">
+            <div className="flex-1 overflow-y-auto">
               <SidebarNavLinks
                 visibleNav={visibleNav}
                 pathname={pathname}
@@ -571,15 +634,69 @@ export function AppHeader({
                 setMobileOpen(false);
                 handleNavigate(href);
               }}
+              tone="rail"
             />
           </div>
         </div>
       )}
 
-      {/* ========================================================= */}
-      {/* 4. MAIN PAGE CONTENT (with offset on desktop: lg:pl-64)   */}
-      {/* ========================================================= */}
-      <div className="flex-1 lg:pl-64 min-w-0 flex flex-col min-h-dvh">
+      {/* 4. MAIN WORKSPACE COLUMN (Desktop Topbar + Content) */}
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col lg:pl-[264px]">
+        {/* Integrated Desktop Sticky Topbar */}
+        <div className="sticky top-0 z-30 hidden h-15 items-center justify-between gap-4 border-b border-line bg-card/85 px-6 backdrop-blur-md lg:flex lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex items-center gap-2 text-xs font-bold text-ink">
+              <span className="grid size-7 place-items-center rounded-lg border border-brand-soft-border bg-brand-soft text-brand">
+                <ActiveSectionIcon className="size-3.5" aria-hidden="true" />
+              </span>
+              <span className="truncate">{currentSectionLabel}</span>
+            </span>
+            {outletName && (
+              <>
+                <span aria-hidden="true" className="text-line-strong">
+                  /
+                </span>
+                <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-line bg-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
+                  <Store className="size-3 shrink-0 text-brand" aria-hidden="true" />
+                  <span className="truncate">{outletName}</span>
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2.5">
+            {typeof trialDaysRemaining === "number" && trialDaysRemaining > 0 && role === "owner" && (
+              <Link
+                href="/subscription"
+                className="inline-flex items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-3 py-1 text-[11px] font-bold text-warning transition hover:opacity-90"
+              >
+                <Crown className="size-3" aria-hidden="true" />
+                <span>Trial {trialDaysRemaining} hari</span>
+              </Link>
+            )}
+
+            {!isOnPos && (
+              <Button asChild size="sm" className="h-8.5 rounded-xl px-3.5 text-xs">
+                <Link href={cashierHref}>
+                  <ShoppingCart className="size-3.5" aria-hidden="true" />
+                  <span>Buka Kasir</span>
+                </Link>
+              </Button>
+            )}
+
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle py-1 pl-1 pr-3 text-xs font-bold text-ink transition hover:border-brand/50 hover:bg-brand-soft/60"
+              title="Buka profil akun"
+            >
+              <span className="grid size-6 place-items-center rounded-full bg-brand text-[11px] font-extrabold text-white">
+                {userInitial}
+              </span>
+              <span className="max-w-32 truncate">{userName ?? roleLabel}</span>
+            </Link>
+          </div>
+        </div>
+
         {children}
       </div>
     </div>

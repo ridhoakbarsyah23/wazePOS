@@ -13,8 +13,14 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { RupiahInput } from "@/components/ui/rupiah-input";
-import { expenseCategories, expenseCategoryLabels, type ExpenseCategory } from "@/shared/validation/expense";
+import { Select } from "@/components/ui/select";
+import {
+  expenseCategories,
+  expenseCategoryLabels,
+  type ExpenseCategory,
+} from "@/shared/validation/expense";
 
 type CashflowRecent = {
   id: string;
@@ -82,7 +88,6 @@ export function DashboardCashflow({
   initialExpenseUnavailable?: boolean;
 }) {
   const router = useRouter();
-  // SSR sudah kirim initial* yang fresh; polling hanya penyegar, bukan loading awal.
   const [summary, setSummary] = useState<CashflowSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -93,7 +98,9 @@ export function DashboardCashflow({
   const [formAmount, setFormAmount] = useState(0);
   const [formNote, setFormNote] = useState("");
   const [formDate, setFormDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [maxFormDate] = useState(() => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10));
+  const [maxFormDate] = useState(() =>
+    new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+  );
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const intervalRef = useRef<number | null>(null);
@@ -110,10 +117,8 @@ export function DashboardCashflow({
 
   const schedulePolling = useCallback(() => {
     stopPolling();
-    // Backoff saat error beruntun agar tidak membanjiri API:
-    // 60s normal, 90s setelah 1 gagal, 120s setelah 2+ gagal.
-    // SSR page sudah kirim initial*, jadi polling hanya penyegar lambat.
-    const delay = errorCountRef.current <= 0 ? 60000 : errorCountRef.current === 1 ? 90000 : 120000;
+    const delay =
+      errorCountRef.current <= 0 ? 60000 : errorCountRef.current === 1 ? 90000 : 120000;
     intervalRef.current = window.setInterval(() => {
       void fetchSummaryRef.current("auto");
     }, delay);
@@ -121,8 +126,6 @@ export function DashboardCashflow({
 
   const fetchSummary = useCallback(
     async (mode: "auto" | "manual" = "auto") => {
-      // Mode auto (polling 60 detik) dibuat senyap agar angka tidak berkedip;
-      // hanya refresh manual yang menampilkan spinner.
       if (mode === "manual") {
         setRefreshing(true);
         setError(null);
@@ -158,7 +161,11 @@ export function DashboardCashflow({
   function handleOpenForm() {
     setFormOutletId(defaultOutletId);
     setFormDate(new Date().toISOString().slice(0, 10));
-    setFormError(expenseUnavailable ? "Fitur uang keluar belum aktif di database. Jalankan migrasi terbaru dahulu." : null);
+    setFormError(
+      expenseUnavailable
+        ? "Fitur uang keluar belum aktif di database. Jalankan migrasi terbaru dahulu."
+        : null,
+    );
     setIsFormOpen(true);
   }
 
@@ -167,8 +174,6 @@ export function DashboardCashflow({
   }, [fetchSummary]);
 
   useEffect(() => {
-    // Skip fetch awal: SSR page sudah kirim initial* yang fresh.
-    // Polling hanya penyegar lambat + refresh saat tab kembali terlihat.
     schedulePolling();
 
     const handleVisibility = () => {
@@ -246,208 +251,259 @@ export function DashboardCashflow({
   }
 
   return (
-    <section className="dash-warung dash-card rounded-3xl border border-[#dfe8e3] bg-white p-4 shadow-[0_4px_20px_rgba(16,65,48,.04)] sm:p-6">
-      <div className="flex flex-col gap-3 border-b border-dashed border-[#dfe8e3] pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="dash-warung overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+      {/* Header Bar */}
+      <div className="flex flex-col gap-3 border-b border-line-subtle px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="min-w-0">
-          <p className="dash-kicker m-0">
+          <p className="dash-kicker m-0 font-mono">
             <span className="dash-live-dot" aria-hidden="true" />
             Arus kas realtime
           </p>
-          <h2 className="m-0 mt-1 flex items-center gap-2 text-base font-black text-[#15211d]">
-            <Wallet className="size-4 shrink-0 text-[#198760]" aria-hidden="true" />
-            Uang masuk & keluar
+          <h2 className="m-0 mt-1 flex items-center gap-2 text-base font-extrabold text-ink">
+            <Wallet className="size-4 shrink-0 text-brand" aria-hidden="true" />
+            Uang masuk &amp; keluar
           </h2>
-          <p className="m-0 mt-1 text-xs leading-5 text-[#627069]">
-            {updatedLabel ? `Diperbarui ${updatedLabel} WIB · tiap 60 detik` : "Angka awal dari server · diperbarui tiap 60 detik"}
+          <p className="m-0 mt-0.5 text-xs leading-5 text-ink-muted">
+            {updatedLabel
+              ? `Diperbarui ${updatedLabel} WIB · tiap 60 detik`
+              : "Angka awal dari server · diperbarui tiap 60 detik"}
             {error ? ` · ${error}` : ""}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => fetchSummary("manual")}
             disabled={refreshing || loading}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-bold text-[#627069] transition-colors duration-200 hover:border-[#b8d6c7] hover:text-[#15211d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/30 disabled:cursor-wait disabled:opacity-60"
           >
-            <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin text-[#198760]" : ""}`} aria-hidden="true" />
+            <RefreshCw
+              className={`size-3.5 ${refreshing ? "animate-spin text-brand" : ""}`}
+              aria-hidden="true"
+            />
             <span>{refreshing ? "Memuat..." : "Perbarui"}</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            size="sm"
             onClick={handleOpenForm}
             disabled={expenseWriteDisabled}
-            title={expenseUnavailable ? "Butuh migrasi database terbaru" : hasOutlets ? "Catat belanja atau biaya warung" : "Belum ada gerai"}
-            className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#198760] px-3 text-xs font-extrabold text-white transition-colors duration-200 hover:bg-[#147554] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            title={
+              expenseUnavailable
+                ? "Butuh migrasi database terbaru"
+                : hasOutlets
+                  ? "Catat belanja atau biaya warung"
+                  : "Belum ada gerai"
+            }
           >
             <Plus className="size-4" aria-hidden="true" />
             <span>Catat keluar</span>
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="grid gap-3 pt-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-emerald-100 bg-[#f2faf6] p-4">
-          <p className="m-0 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#147554]">
-            <ArrowUpCircle className="size-3.5" aria-hidden="true" />
-            Uang masuk
-          </p>
-          <p className="dash-money m-0 mt-1 truncate text-lg font-bold text-[#15211d] sm:text-xl">
-            {formatMoney(incomeTotal)}
-          </p>
-          <p className="m-0 mt-1 text-[11px] font-semibold text-[#627069]">
-            {incomeCount} struk lunas periode ini
-          </p>
-        </div>
-        <div className="rounded-2xl border border-rose-100 bg-[#fef6f6] p-4">
-          <p className="m-0 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-rose-700">
-            <ArrowDownCircle className="size-3.5" aria-hidden="true" />
-            Uang keluar
-          </p>
-          <p className="dash-money m-0 mt-1 truncate text-lg font-bold text-[#15211d] sm:text-xl">
-            {formatMoney(expenseTotal)}
-          </p>
-          <p className="m-0 mt-1 text-[11px] font-semibold text-[#627069]">
-            {expenseCount} catatan belanja & biaya
-          </p>
-        </div>
-        <div className={`rounded-2xl border p-4 ${netTotal >= 0 ? "border-emerald-100 bg-[#eaf7f0]" : "border-rose-100 bg-rose-50"}`}>
-          <p className="m-0 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#15211d]">
-            <PiggyBank className="size-3.5 text-[#198760]" aria-hidden="true" />
-            Kas bersih
-          </p>
-          <p className={`dash-money m-0 mt-1 truncate text-lg font-bold sm:text-xl ${netTotal >= 0 ? "text-[#14532d]" : "text-rose-700"}`}>
-            {formatMoney(netTotal)}
-          </p>
-          <p className="m-0 mt-1 text-[11px] font-semibold text-[#627069]">
-            Masuk dikurangi keluar
-          </p>
-        </div>
-      </div>
+      {/* 2-Column Split: Financial Summary on Left, Expense Ledger on Right */}
+      <div className="grid lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="grid gap-3 p-5 sm:grid-cols-3 lg:grid-cols-1 lg:border-r lg:border-line-subtle xl:grid-cols-3">
+          <div className="flex flex-col justify-between rounded-xl border border-brand-soft-border bg-brand-soft/65 p-4">
+            <p className="m-0 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-brand-deep">
+              <ArrowUpCircle className="size-3.5" aria-hidden="true" />
+              Uang masuk
+            </p>
+            <div className="mt-3">
+              <p className="dash-money m-0 truncate text-lg font-bold text-ink sm:text-xl">
+                {formatMoney(incomeTotal)}
+              </p>
+              <p className="m-0 mt-1 text-[11px] font-semibold text-ink-muted">
+                {incomeCount} struk lunas
+              </p>
+            </div>
+          </div>
 
-      <div className="mt-4 rounded-2xl border border-[#dfe8e3]">
-        <div className="flex items-center justify-between border-b border-dashed border-[#dfe8e3] px-4 py-3">
-          <h3 className="m-0 flex items-center gap-1.5 text-xs font-extrabold text-[#15211d]">
-            <History className="size-3.5 text-[#198760]" aria-hidden="true" />
-            Pengeluaran terbaru
-          </h3>
-          <Link href="/cashflow" className="text-xs font-bold text-[#198760] hover:text-[#147554] hover:underline">
-            Lihat semua
-          </Link>
+          <div className="flex flex-col justify-between rounded-xl border border-danger-border bg-danger-soft/75 p-4">
+            <p className="m-0 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-danger">
+              <ArrowDownCircle className="size-3.5" aria-hidden="true" />
+              Uang keluar
+            </p>
+            <div className="mt-3">
+              <p className="dash-money m-0 truncate text-lg font-bold text-ink sm:text-xl">
+                {formatMoney(expenseTotal)}
+              </p>
+              <p className="m-0 mt-1 text-[11px] font-semibold text-ink-muted">
+                {expenseCount} catatan biaya
+              </p>
+            </div>
+          </div>
+
+          <div
+            className={`flex flex-col justify-between rounded-xl border p-4 ${
+              netTotal >= 0
+                ? "border-line bg-subtle"
+                : "border-danger-border bg-danger-soft/75"
+            }`}
+          >
+            <p className="m-0 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-ink-secondary">
+              <PiggyBank className="size-3.5 text-brand" aria-hidden="true" />
+              Kas bersih
+            </p>
+            <div className="mt-3">
+              <p
+                className={`dash-money m-0 truncate text-lg font-bold sm:text-xl ${
+                  netTotal >= 0 ? "text-brand-deep" : "text-danger"
+                }`}
+              >
+                {formatMoney(netTotal)}
+              </p>
+              <p className="m-0 mt-1 text-[11px] font-semibold text-ink-muted">
+                Masuk - keluar
+              </p>
+            </div>
+          </div>
         </div>
-        {recent.length === 0 ? (
-          <p className="m-0 px-4 py-5 text-center text-xs text-[#627069]">
-            Belum ada pengeluaran periode ini. Catat belanja kulakan atau biaya pertama.
-          </p>
-        ) : (
-          <ul className="m-0 divide-y divide-[#edf1ef] p-0">
-            {recent.map((item) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <div className="min-w-0">
-                  <p className="m-0 truncate text-xs font-extrabold text-[#15211d]">
-                    {expenseCategoryLabels[(item.category as ExpenseCategory) ?? "lainnya"] ?? item.category}
+
+        {/* Right Side: Live Recent Expense Ledger */}
+        <div className="flex flex-col border-t border-line-subtle lg:border-t-0">
+          <div className="flex items-center justify-between border-b border-line-subtle bg-subtle/50 px-5 py-3">
+            <h3 className="m-0 flex items-center gap-1.5 text-xs font-extrabold text-ink">
+              <History className="size-3.5 text-brand" aria-hidden="true" />
+              Pengeluaran terbaru
+            </h3>
+            <Link
+              href="/cashflow"
+              className="text-xs font-bold text-brand-deep hover:underline"
+            >
+              Lihat semua
+            </Link>
+          </div>
+          {recent.length === 0 ? (
+            <div className="grid flex-1 place-items-center px-5 py-6 text-center">
+              <p className="m-0 max-w-xs text-xs leading-5 text-ink-muted">
+                Belum ada pengeluaran periode ini. Catat belanja kulakan atau biaya pertama.
+              </p>
+            </div>
+          ) : (
+            <ul className="m-0 max-h-56 divide-y divide-line-subtle overflow-y-auto p-0">
+              {recent.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 px-5 py-2.5 transition-colors hover:bg-subtle/60"
+                >
+                  <div className="min-w-0">
+                    <p className="m-0 truncate text-xs font-bold text-ink">
+                      {expenseCategoryLabels[(item.category as ExpenseCategory) ?? "lainnya"] ??
+                        item.category}
+                    </p>
+                    <p className="m-0 truncate text-[11px] text-ink-muted">
+                      {item.note ? `${item.note} · ` : ""}
+                      {formatTime(item.spentAt)} WIB
+                    </p>
+                  </div>
+                  <p className="dash-money m-0 shrink-0 text-xs font-bold text-danger">
+                    -{formatMoney(item.amount)}
                   </p>
-                  <p className="m-0 truncate text-[11px] text-[#627069]">
-                    {item.note ? `${item.note} · ` : ""}{formatTime(item.spentAt)} WIB
-                  </p>
-                </div>
-                <p className="dash-money m-0 shrink-0 text-xs font-bold text-rose-700">
-                  -{formatMoney(item.amount)}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       {isFormOpen && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="Catat pengeluaran">
-          <form onSubmit={handleSubmit} className="w-full max-w-md rounded-3xl border border-[#dfe8e3] bg-white p-5 shadow-2xl">
+        <div
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-3 backdrop-blur-xs sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Catat pengeluaran"
+        >
+          <form
+            onSubmit={handleSubmit}
+            className="w-full max-w-md rounded-2xl border border-line bg-card p-5 shadow-[var(--shadow-elevated)] sm:p-6"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="m-0 text-base font-black text-[#15211d]">Catat uang keluar</h3>
-                <p className="m-0 mt-0.5 text-xs text-[#627069]">Belanja, gaji, sewa, dan biaya warung.</p>
+                <h3 className="m-0 text-base font-extrabold text-ink">Catat uang keluar</h3>
+                <p className="m-0 mt-0.5 text-xs text-ink-muted">
+                  Belanja, gaji, sewa, dan biaya warung.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
-                className="grid size-8 cursor-pointer place-items-center rounded-lg text-[#627069] hover:bg-[#f1f6f3] hover:text-[#15211d]"
+                className="grid size-8 cursor-pointer place-items-center rounded-lg text-ink-muted transition hover:bg-surface-hover hover:text-ink"
                 aria-label="Tutup form pengeluaran"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-4 grid gap-3">
-              <label className="grid gap-1.5 text-xs font-bold text-[#53635b]">
+            <div className="mt-4 grid gap-3.5">
+              <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
                 Gerai
-                <select
+                <Select
                   value={formOutletId}
                   onChange={(e) => setFormOutletId(e.target.value)}
-                  className="h-10 cursor-pointer rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-bold text-[#15211d] focus:border-[#198760] focus:outline-none"
+                  className="text-xs"
                 >
                   {outlets.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
 
-              <label className="grid gap-1.5 text-xs font-bold text-[#53635b]">
+              <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
                 Keperluan
-                <select
+                <Select
                   value={formCategory}
                   onChange={(e) => setFormCategory(e.target.value as ExpenseCategory)}
-                  className="h-10 cursor-pointer rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-bold text-[#15211d] focus:border-[#198760] focus:outline-none"
+                  className="text-xs"
                 >
                   {expenseCategories.map((category) => (
                     <option key={category} value={category}>
                       {expenseCategoryLabels[category]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
 
-              <div className="grid gap-1.5 text-xs font-bold text-[#53635b]">
+              <div className="grid gap-1.5 text-xs font-bold text-ink-secondary">
                 <label htmlFor="cashflow-amount">Nominal keluar</label>
                 <RupiahInput id="cashflow-amount" value={formAmount} onChange={setFormAmount} required />
               </div>
 
-              <label className="grid gap-1.5 text-xs font-bold text-[#53635b]">
+              <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
                 Tanggal keluar
                 <input
                   type="date"
                   value={formDate}
                   onChange={(e) => setFormDate(e.target.value)}
                   max={maxFormDate}
-                  className="h-10 rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-semibold text-[#15211d] outline-none focus:border-[#198760]"
+                  className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-xs font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
                 />
               </label>
 
-              <label className="grid gap-1.5 text-xs font-bold text-[#53635b]">
+              <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
                 Catatan (opsional)
                 <input
                   value={formNote}
                   onChange={(e) => setFormNote(e.target.value)}
                   maxLength={200}
                   placeholder="Contoh: kulakan beras 10 kg"
-                  className="h-10 rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-semibold text-[#15211d] outline-none placeholder:font-normal placeholder:text-[#9fb0a7] focus:border-[#198760]"
+                  className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-xs font-semibold text-ink outline-none transition placeholder:font-normal placeholder:text-ink-subtle focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
                 />
               </label>
 
               {formError && (
-                <p className="m-0 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                <p className="m-0 rounded-xl border border-danger-border bg-danger-soft px-3 py-2 text-xs font-bold text-danger">
                   {formError}
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex h-11 cursor-pointer items-center justify-center rounded-2xl bg-[#198760] px-4 text-sm font-extrabold text-white transition-colors duration-200 hover:bg-[#147554] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/40 disabled:cursor-wait disabled:opacity-60"
-              >
+              <Button type="submit" disabled={saving} className="mt-1 h-11 w-full">
                 {saving ? "Menyimpan..." : "Simpan pengeluaran"}
-              </button>
+              </Button>
             </div>
           </form>
         </div>

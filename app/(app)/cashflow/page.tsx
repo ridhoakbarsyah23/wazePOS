@@ -1,9 +1,12 @@
 import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import Link from "next/link";
+import { ArrowDownCircle, ArrowLeft, ArrowUpCircle, PiggyBank, Wallet } from "lucide-react";
 import { AppFooter } from "@/components/shared/app-footer";
 import { AppHeader } from "@/components/shared/app-header";
 import { CashflowManager } from "@/components/cashflow/cashflow-manager";
 import { PlanFeatureNotice } from "@/components/subscription/plan-feature-notice";
+import { Button } from "@/components/ui/button";
+import { PageContainer, PageHeader, StatCard } from "@/components/ui/page-shell";
 import { db } from "@/db";
 import { cashExpense, outlet, sale, user } from "@/db/schema";
 import { isMissingSchemaError } from "@/server/db/schema-errors";
@@ -22,7 +25,13 @@ function parsePage(value: string | undefined) {
 export default async function CashflowPage({
   searchParams,
 }: {
-  searchParams: Promise<{ outlet?: string; from?: string; to?: string; category?: string; page?: string }>;
+  searchParams: Promise<{
+    outlet?: string;
+    from?: string;
+    to?: string;
+    category?: string;
+    page?: string;
+  }>;
 }) {
   const access = await requireDashboardAccess({ rule: "manageBusiness" });
   if (!access.ok) return access.lockout;
@@ -87,8 +96,6 @@ export default async function CashflowPage({
     .from(sale)
     .where(and(...saleFilters));
 
-  // Tabel cash_expense dibuat migrasi 0022; production yang belum dimigrasi
-  // tetap menampilkan uang masuk + banner migrasi, bukan error boundary.
   let expenseSummary: Array<{ total: number; count: number }> = [];
   let expenseCountRows: Array<{ count: number }> = [];
   let expenseUnavailable = false;
@@ -164,6 +171,7 @@ export default async function CashflowPage({
   }
   const prevHref = safePage > 1 ? pageHref(safePage - 1) : null;
   const nextHref = safePage < totalPages ? pageHref(safePage + 1) : null;
+  const netTotal = incomeTotal - expenseTotal;
 
   return (
     <AppHeader
@@ -177,48 +185,52 @@ export default async function CashflowPage({
       allowDarkMode={allowDarkMode}
       plan={selectedPlan}
     >
-      <section className="mx-auto w-[min(1180px,calc(100%-24px))] space-y-4 py-6 sm:w-[min(1180px,calc(100%-40px))] sm:py-8">
-        <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="m-0 text-xs font-bold text-[#198760]">Arus kas warung</p>
-            <h1 className="m-0 mt-1 text-2xl font-black tracking-tight text-[#15211d]">Uang masuk & keluar</h1>
-            <p className="m-0 mt-1 text-sm text-[#627069]">
-              {fromKey === toKey ? `Periode ${fromKey}` : `Periode ${fromKey} sampai ${toKey}`} · {activeOutlet?.name ?? "Semua gerai"}
-            </p>
-          </div>
-          <Link
-            href="/dashboard"
-            className="inline-flex h-10 w-fit items-center rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-bold text-[#627069] hover:border-[#b8d6c7] hover:text-[#15211d]"
-          >
-            Kembali ke dashboard
-          </Link>
-        </header>
+      <PageContainer className="space-y-6">
+        <PageHeader
+          icon={<Wallet className="size-5" />}
+          kicker="Arus Kas Warung"
+          title="Uang masuk & keluar"
+          description={`${
+            fromKey === toKey ? `Periode ${fromKey}` : `Periode ${fromKey} sampai ${toKey}`
+          } · ${activeOutlet?.name ?? "Semua gerai"}`}
+          actions={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard">
+                <ArrowLeft className="size-3.5" /> Kembali ke dashboard
+              </Link>
+            </Button>
+          }
+        />
 
         {expenseUnavailable && (
-          <p className="m-0 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900">
-            Fitur uang keluar belum aktif di database production. Jalankan migrasi terbaru lalu muat ulang
-            halaman ini.
+          <p className="m-0 rounded-2xl border border-warning-border bg-warning-soft px-4 py-3 text-xs font-bold text-warning">
+            Fitur uang keluar belum aktif di database production. Jalankan migrasi terbaru lalu muat
+            ulang halaman ini.
           </p>
         )}
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-emerald-100 bg-[#f2faf6] p-3 sm:p-4">
-            <p className="m-0 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#147554]">Masuk</p>
-            <p className="m-0 mt-1 truncate text-sm font-bold text-[#15211d] sm:text-xl">Rp {incomeTotal.toLocaleString("id-ID")}</p>
-            <p className="m-0 mt-1 text-[11px] text-[#627069]">{incomeCount} struk</p>
-          </div>
-          <div className="rounded-2xl border border-rose-100 bg-[#fef6f6] p-3 sm:p-4">
-            <p className="m-0 text-[10px] font-extrabold uppercase tracking-[0.08em] text-rose-700">Keluar</p>
-            <p className="m-0 mt-1 truncate text-sm font-bold text-[#15211d] sm:text-xl">Rp {expenseTotal.toLocaleString("id-ID")}</p>
-            <p className="m-0 mt-1 text-[11px] text-[#627069]">{expenseCount} catatan</p>
-          </div>
-          <div className="rounded-2xl border border-[#dfe8e3] bg-white p-3 sm:p-4">
-            <p className="m-0 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#627069]">Bersih</p>
-            <p className={`m-0 mt-1 truncate text-sm font-bold sm:text-xl ${incomeTotal - expenseTotal >= 0 ? "text-[#14532d]" : "text-rose-700"}`}>
-              Rp {(incomeTotal - expenseTotal).toLocaleString("id-ID")}
-            </p>
-            <p className="m-0 mt-1 text-[11px] text-[#627069]">Masuk - keluar</p>
-          </div>
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          <StatCard
+            label="Masuk"
+            value={`Rp ${incomeTotal.toLocaleString("id-ID")}`}
+            subtext={`${incomeCount} struk`}
+            tone="brand"
+            icon={<ArrowUpCircle className="size-4.5" />}
+          />
+          <StatCard
+            label="Keluar"
+            value={`Rp ${expenseTotal.toLocaleString("id-ID")}`}
+            subtext={`${expenseCount} catatan`}
+            tone="danger"
+            icon={<ArrowDownCircle className="size-4.5" />}
+          />
+          <StatCard
+            label="Bersih"
+            value={`Rp ${netTotal.toLocaleString("id-ID")}`}
+            subtext="Masuk - keluar"
+            tone={netTotal >= 0 ? "default" : "danger"}
+            icon={<PiggyBank className="size-4.5" />}
+          />
         </div>
 
         <CashflowManager
@@ -243,7 +255,7 @@ export default async function CashflowPage({
           prevHref={prevHref}
           nextHref={nextHref}
         />
-      </section>
+      </PageContainer>
       <AppFooter businessName={membership.businessName} />
     </AppHeader>
   );

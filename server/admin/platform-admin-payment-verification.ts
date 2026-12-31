@@ -78,6 +78,13 @@ export async function verifyBankTransferPayment(
     .limit(1);
 
   if (!payment) return { ok: false, status: 404, message: "Pembayaran tidak ditemukan." };
+  if (payment.provider === "midtrans") {
+    return {
+      ok: false,
+      status: 409,
+      message: "Pembayaran Midtrans diverifikasi otomatis melalui webhook.",
+    };
+  }
   if (payment.status !== "pending") {
     return { ok: false, status: 409, message: "Pembayaran sudah diverifikasi sebelumnya." };
   }

@@ -169,19 +169,19 @@ export function CashflowManager({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#d9e2dd] bg-white">
+      <div className="rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
         <form action="/cashflow" method="get" className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
-          <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
+          <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
             Dari
-            <input type="date" name="from" defaultValue={fromKey} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#198760]" />
+            <input type="date" name="from" defaultValue={fromKey} className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12" />
           </label>
-          <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
+          <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
             Sampai
-            <input type="date" name="to" defaultValue={toKey} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#198760]" />
+            <input type="date" name="to" defaultValue={toKey} className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12" />
           </label>
-          <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
+          <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
             Gerai
-            <select name="outlet" defaultValue={activeOutletId} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#198760]">
+            <select name="outlet" defaultValue={activeOutletId} className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12">
               <option value="all">Semua gerai</option>
               {outlets.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -190,9 +190,9 @@ export function CashflowManager({
               ))}
             </select>
           </label>
-          <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
+          <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
             Keperluan
-            <select name="category" defaultValue={categoryFilter ?? "all"} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#198760]">
+            <select name="category" defaultValue={categoryFilter ?? "all"} className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12">
               <option value="all">Semua keperluan</option>
               {Object.entries(expenseCategoryLabels).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -204,14 +204,14 @@ export function CashflowManager({
           <div className="flex gap-2">
             <button
               type="submit"
-              className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#198760] px-3 text-xs font-extrabold text-white hover:bg-[#147554]"
+              className="inline-flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-brand px-3 text-xs font-extrabold text-white transition hover:bg-brand-hover"
             >
               <Search className="size-3.5" aria-hidden="true" />
               Tampilkan
             </button>
             <a
               href="/cashflow"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#dbe5df] bg-white px-3 text-xs font-bold text-[#627069] hover:text-[#15211d]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-card px-3 text-xs font-bold text-ink-muted transition hover:border-brand/50 hover:text-ink"
               aria-label="Reset filter"
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
@@ -226,14 +226,14 @@ export function CashflowManager({
         </p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-[#d9e2dd] bg-white">
-        <div className="flex flex-col gap-2 border-b border-[#e5ebe8] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+        <div className="flex flex-col gap-2 border-b border-line-subtle bg-subtle/50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <ReceiptText className="size-4 text-[#198760]" aria-hidden="true" />
-            <h2 className="m-0 text-sm font-bold text-[#17211d]">Catatan pengeluaran</h2>
+            <ReceiptText className="size-4 text-brand" aria-hidden="true" />
+            <h2 className="m-0 text-sm font-extrabold text-ink">Catatan pengeluaran</h2>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#78857f]">
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs text-ink-muted">
               {resultCount > 0 ? `${resultCount} catatan · halaman ${page}/${totalPages}` : "Belum ada catatan"}
             </span>
             <button
@@ -241,7 +241,7 @@ export function CashflowManager({
               onClick={handleOpenForm}
               disabled={expenseWriteDisabled}
               title={expenseUnavailable ? "Butuh migrasi database terbaru" : hasOutlets ? "Catat belanja atau biaya warung" : "Belum ada gerai"}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#198760] px-3 text-xs font-extrabold text-white hover:bg-[#147554] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-extrabold text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Plus className="size-3.5" aria-hidden="true" />
               Catat keluar
