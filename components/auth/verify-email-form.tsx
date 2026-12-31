@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { authInputClass } from "@/components/auth/password-field";
+import { authInputClass, authPrimaryButtonClass } from "@/components/auth/password-field";
 import { authClient } from "@/shared/auth/auth-client";
 import { verifyOtpSchema } from "@/shared/validation/auth";
 import { normalizePlan } from "@/shared/billing/plans";
@@ -151,7 +151,7 @@ export function VerifyEmailForm() {
       )}
 
       <button
-        className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#1ba36f] to-[#147554] px-5 text-sm font-extrabold text-white shadow-[0_8px_18px_rgba(25,135,96,.25)] transition duration-200 hover:-translate-y-px hover:from-[#20ad78] hover:to-[#147554] hover:shadow-[0_12px_24px_rgba(25,135,96,.3)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#198760]/20 disabled:cursor-wait disabled:opacity-65 motion-reduce:transform-none motion-reduce:transition-none"
+        className={authPrimaryButtonClass}
         type="submit"
         disabled={isPending}
       >
