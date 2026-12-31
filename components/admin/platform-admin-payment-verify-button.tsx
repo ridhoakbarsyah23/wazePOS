@@ -36,7 +36,7 @@ export function PlatformAdminPaymentVerifyButton({ payment }: { payment: Platfor
   const [pending, setPending] = useState<"approve" | "reject" | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const canVerify = payment.status === "pending";
+  const canVerify = payment.status === "pending" && payment.provider !== "midtrans";
 
   useEffect(() => {
     if (!open) return;
@@ -145,10 +145,19 @@ export function PlatformAdminPaymentVerifyButton({ payment }: { payment: Platfor
   }
 
   if (!canVerify) {
+    if (payment.provider === "midtrans" && payment.status === "pending") {
+      return (
+        <span className="block text-xs text-[#627069] dark:text-[#a3a3a3]">
+          Verifikasi otomatis via Midtrans
+        </span>
+      );
+    }
     if (payment.verifiedBy) {
       return (
         <span className="block text-xs text-[#627069] dark:text-[#a3a3a3]">
-          Diverifikasi oleh {payment.verifiedBy}
+          {payment.verifiedBy === "midtrans"
+            ? "Otomatis oleh Midtrans"
+            : `Diverifikasi oleh ${payment.verifiedBy}`}
           {payment.verificationNote ? ` — ${payment.verificationNote}` : ""}
         </span>
       );
