@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { inventoryStock, outlet, product, stockMovement } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getWorkspaceContext } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { hasPlanFeature } from "@/shared/billing/plans";
 import { stockAdjustmentSchema } from "@/shared/validation/stock";
 
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
   const membership = context.membership;
   if (!membership) return NextResponse.json({ message: "Profil usaha belum tersedia." }, { status: 403 });
   if (!canManageBusiness(membership.role)) return NextResponse.json({ message: "Anda tidak memiliki akses untuk menyesuaikan stok." }, { status: 403 });
+  const expiredResponse = requireActiveSubscriptionResponse(context.currentSubscription);
+  if (expiredResponse) return expiredResponse;
   if (!hasPlanFeature(context.currentSubscription?.plan, "inventoryStock")) {
     return NextResponse.json(
       { message: "Manajemen stok hanya tersedia pada wazePOS Bisnis.", code: "PLAN_FEATURE_REQUIRED" },

@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { inventoryStock, product, sale, saleItem, stockMovement } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { hasPlanFeature } from "@/shared/billing/plans";
 
 export async function POST(
@@ -30,6 +31,8 @@ export async function POST(
   }
 
   const subscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(subscription);
+  if (expiredResponse) return expiredResponse;
   const canManageInventory = hasPlanFeature(subscription?.plan, "inventoryStock");
 
   const { id } = await params;

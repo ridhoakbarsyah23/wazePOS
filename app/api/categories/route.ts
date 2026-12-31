@@ -5,7 +5,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { category, product } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
-import { canManageBusiness, getMembership } from "@/server/auth/auth-session";
+import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
 import { categorySchema } from "@/shared/validation/catalog";
 
 export async function GET() {
@@ -14,6 +15,11 @@ export async function GET() {
 
   const membership = await getMembership(session.user.id);
   if (!membership) return NextResponse.json({ message: "Profil tidak ditemukan." }, { status: 403 });
+
+  const expiredResponse = requireActiveSubscriptionResponse(
+    await getBusinessSubscription(membership.businessId),
+  );
+  if (expiredResponse) return expiredResponse;
 
   const categories = await db
     .select({
@@ -36,6 +42,11 @@ export async function POST(request: Request) {
 
   const membership = await getMembership(session.user.id);
   if (!membership) return NextResponse.json({ message: "Profil tidak ditemukan." }, { status: 403 });
+
+  const expiredResponse = requireActiveSubscriptionResponse(
+    await getBusinessSubscription(membership.businessId),
+  );
+  if (expiredResponse) return expiredResponse;
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Anda tidak memiliki izin mengelola kategori." }, { status: 403 });
   }

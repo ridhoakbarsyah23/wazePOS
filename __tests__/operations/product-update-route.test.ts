@@ -87,7 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: userId } });
   mocks.getMembership.mockResolvedValue({ businessId, role: "owner" });
-  mocks.getBusinessSubscription.mockResolvedValue({ plan: "bisnis" });
+  mocks.getBusinessSubscription.mockResolvedValue({ plan: "bisnis", status: "active" });
 });
 
 describe("PATCH /api/products/[id] trackStock consistency", () => {
@@ -139,7 +139,7 @@ describe("PATCH /api/products/[id] trackStock consistency", () => {
   });
 
   it("tidak menyentuh baris stok saat paket tidak memiliki fitur inventori", async () => {
-    mocks.getBusinessSubscription.mockResolvedValue({ plan: "tumbuh" });
+    mocks.getBusinessSubscription.mockResolvedValue({ plan: "tumbuh", status: "active" });
     mocks.select.mockReturnValueOnce(queryBuilder([{ trackStock: true }]));
     const update = updateBuilder();
     const tx = {

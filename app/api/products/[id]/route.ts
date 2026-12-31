@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { category, inventoryStock, outlet, product } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
-import { hasPlanFeature } from "@/shared/billing/plans";
+import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
+import { getPlanLimits, hasPlanFeature, normalizePlan, plans } from "@/shared/billing/plans";
 import { isUniqueConstraintViolation } from "@/shared/product-errors";
 import { productDeleteSchema, productUpdateSchema } from "@/shared/validation/catalog";
 
@@ -18,6 +19,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!canManageBusiness(membership.role)) return NextResponse.json({ message: "Anda tidak memiliki akses untuk mengelola produk." }, { status: 403 });
 
   const subscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(subscription);
+  if (expiredResponse) return expiredResponse;
+
   const canManageInventory = hasPlanFeature(subscription?.plan, "inventoryStock");
 
   let payload: unknown;
@@ -37,11 +41,31 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const [currentProduct] = await db
-    .select({ trackStock: product.trackStock })
+    .select({ trackStock: product.trackStock, isActive: product.isActive })
     .from(product)
     .where(and(eq(product.id, id), eq(product.businessId, membership.businessId)))
     .limit(1);
   if (!currentProduct) return NextResponse.json({ message: "Produk tidak ditemukan." }, { status: 404 });
+
+  if (currentProduct.isActive === false && parsed.data.isActive) {
+    const planLimits = getPlanLimits(subscription?.plan);
+    if (planLimits.maxProducts < 9999) {
+      const [activeProductCount] = await db
+        .select({ count: count() })
+        .from(product)
+        .where(and(eq(product.businessId, membership.businessId), eq(product.isActive, true)));
+      if (Number(activeProductCount?.count ?? 0) >= planLimits.maxProducts) {
+        const planName = plans[normalizePlan(subscription?.plan)].name;
+        return NextResponse.json(
+          {
+            message: `Batas kuota ${planLimits.maxProducts} produk aktif pada ${planName} telah tercapai. Upgrade ke wazePOS Bisnis untuk katalog produk tanpa batas.`,
+            code: "PLAN_LIMIT_REACHED",
+          },
+          { status: 403 },
+        );
+      }
+    }
+  }
 
   const nextTrackStock = canManageInventory && parsed.data.trackStock;
 
@@ -125,6 +149,10 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!canManageBusiness(membership.role)) {
     return NextResponse.json({ message: "Anda tidak memiliki akses untuk mengelola produk." }, { status: 403 });
   }
+
+  const subscription = await getBusinessSubscription(membership.businessId);
+  const expiredResponse = requireActiveSubscriptionResponse(subscription);
+  if (expiredResponse) return expiredResponse;
 
   let payload: unknown;
   try {
