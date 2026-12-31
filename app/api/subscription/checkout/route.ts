@@ -22,6 +22,15 @@ async function getPendingPayment(subscriptionId: string) {
 }
 
 function pendingPaymentResponse(payment: PendingPayment, selectedPlan: PendingPayment["plan"]) {
+  if (payment.provider !== "bank_transfer") {
+    return NextResponse.json(
+      {
+        message:
+          "Masih ada sesi pembayaran Midtrans yang tertunda. Cek status pembayaran Midtrans terlebih dahulu sebelum membuat transfer manual.",
+      },
+      { status: 409 },
+    );
+  }
   const destination = getBankTransferDestination();
   if (payment.plan === selectedPlan) {
     return NextResponse.json({
