@@ -14,6 +14,7 @@ type DashboardAccountFooterProps = {
   allowDarkMode: boolean;
   showSettings: boolean;
   onNavigate?: (href: string) => void;
+  tone?: "rail" | "surface";
 };
 
 export function DashboardAccountFooter({
@@ -24,11 +25,14 @@ export function DashboardAccountFooter({
   allowDarkMode,
   showSettings,
   onNavigate,
+  tone = "surface",
 }: DashboardAccountFooterProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+
+  const isRail = tone === "rail";
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -74,32 +78,63 @@ export function DashboardAccountFooter({
   }
 
   return (
-    <div ref={menuRef} className="relative border-t border-[#edf3f0] bg-[#fafcfb] p-3.5 dark:border-[#303030] dark:bg-[#0d0d0d]">
+    <div
+      ref={menuRef}
+      className={
+        isRail
+          ? "relative border-t border-white/10 bg-black/15 p-3.5"
+          : "relative border-t border-line-subtle bg-subtle/60 p-3.5"
+      }
+    >
       <div className="flex items-center gap-2.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#eaf7f0] text-[#198760] dark:bg-[#202020] dark:text-[#62d6a5]">
+        <span
+          className={
+            isRail
+              ? "grid size-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#72e5b2]"
+              : "grid size-9 shrink-0 place-items-center rounded-xl border border-brand-soft-border bg-brand-soft text-brand"
+          }
+        >
           <RoleIcon className="size-4" />
         </span>
 
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-xs font-extrabold text-[#15211d] dark:text-white" title={userName ?? roleLabel}>
+          <p
+            className={
+              isRail
+                ? "m-0 truncate text-xs font-extrabold text-white"
+                : "m-0 truncate text-xs font-extrabold text-ink"
+            }
+            title={userName ?? roleLabel}
+          >
             {userName ?? roleLabel}
           </p>
-          <p className="m-0 mt-0.5 truncate text-[11px] text-[#71857c] dark:text-[#a3a3a3]" title={`${roleLabel} - ${outletName}`}>
+          <p
+            className={
+              isRail
+                ? "m-0 mt-0.5 truncate text-[11px] text-[#a8cebe]"
+                : "m-0 mt-0.5 truncate text-[11px] text-ink-muted"
+            }
+            title={`${roleLabel} - ${outletName}`}
+          >
             {roleLabel} - {outletName}
           </p>
         </div>
 
         <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={() => setMenuOpen((current) => !current)}
-            aria-label="Buka menu akun"
-            aria-haspopup="menu"
-            aria-controls={menuOpen ? menuId : undefined}
-            aria-expanded={menuOpen}
-            className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#dbe5df] bg-white text-[#52645c] transition hover:border-[#9ac3b0] hover:bg-[#eef6f2] hover:text-[#198760] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]/30 dark:border-[#303030] dark:bg-[#151515] dark:text-[#a3a3a3] dark:hover:border-[#3f3f3f] dark:hover:bg-[#242424] dark:hover:text-[#62d6a5]"
-          >
-            <MoreHorizontal className="size-4" />
+          ref={menuButtonRef}
+          type="button"
+          onClick={() => setMenuOpen((current) => !current)}
+          aria-label="Buka menu akun"
+          aria-haspopup="menu"
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-expanded={menuOpen}
+          className={
+            isRail
+              ? "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-white/15 bg-white/8 text-[#d2ebe0] transition hover:border-white/30 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72e5b2]/50"
+              : "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-line bg-card text-ink-secondary transition hover:border-brand/50 hover:bg-surface-hover hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+          }
+        >
+          <MoreHorizontal className="size-4" />
         </button>
       </div>
 
@@ -109,7 +144,7 @@ export function DashboardAccountFooter({
           role="menu"
           aria-label="Menu akun"
           onKeyDown={handleMenuKeyDown}
-          className="absolute inset-x-3.5 bottom-full z-50 mb-2 min-w-0 rounded-2xl border border-[#dbe5df] bg-white p-1.5 shadow-[0_16px_45px_rgba(0,0,0,.24)] dark:border-[#303030] dark:bg-[#151515]"
+          className="absolute inset-x-3.5 bottom-full z-50 mb-2 min-w-0 rounded-2xl border border-line bg-card p-1.5 text-ink shadow-[var(--shadow-elevated)]"
         >
           <Link
             href="/profile"
@@ -118,7 +153,7 @@ export function DashboardAccountFooter({
               setMenuOpen(false);
               onNavigate?.("/profile");
             }}
-            className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-xs font-bold text-[#34443d] transition hover:bg-[#eef6f2] hover:text-[#198760] dark:text-[#d4d4d4] dark:hover:bg-[#242424] dark:hover:text-[#62d6a5]"
+            className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-xs font-bold text-ink-secondary transition hover:bg-surface-hover hover:text-brand-deep"
           >
             <UserRound className="size-4" />
             <span>Profil akun</span>
@@ -132,7 +167,7 @@ export function DashboardAccountFooter({
                 setMenuOpen(false);
                 onNavigate?.("/settings");
               }}
-              className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-xs font-bold text-[#34443d] transition hover:bg-[#eef6f2] hover:text-[#198760] dark:text-[#d4d4d4] dark:hover:bg-[#242424] dark:hover:text-[#62d6a5]"
+              className="flex min-h-10 items-center gap-2.5 rounded-xl px-3 text-xs font-bold text-ink-secondary transition hover:bg-surface-hover hover:text-brand-deep"
             >
               <Settings className="size-4" />
               <span>Pengaturan</span>
@@ -140,10 +175,10 @@ export function DashboardAccountFooter({
           )}
 
           {allowDarkMode && (
-            <div className="mt-1 flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 text-[#34443d] transition hover:bg-[#eef6f2] dark:text-[#d4d4d4] dark:hover:bg-[#242424]">
+            <div className="mt-1 flex min-h-11 items-center justify-between gap-3 rounded-xl border-t border-line-subtle px-3 pt-1 text-ink-secondary transition hover:bg-surface-hover">
               <div className="min-w-0">
                 <p className="m-0 text-xs font-bold">Mode tampilan</p>
-                <p className="m-0 text-[10px] text-[#82928a] dark:text-[#a3a3a3]">Gelap atau terang</p>
+                <p className="m-0 text-[10px] text-ink-muted">Gelap atau terang</p>
               </div>
               <DashboardThemeToggle enabled asMenuItem />
             </div>
@@ -153,7 +188,11 @@ export function DashboardAccountFooter({
 
       <LogoutButton
         onOpen={() => setMenuOpen(false)}
-        className="mt-3 min-h-11 w-full justify-center gap-2 rounded-xl border border-rose-100 bg-white px-3 text-xs font-bold text-rose-600 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:border-rose-900/40 dark:bg-[#151515] dark:text-rose-300 dark:hover:bg-[#2a1215] dark:hover:text-rose-200"
+        className={
+          isRail
+            ? "mt-2.5 min-h-9 w-full justify-center gap-2 rounded-xl border border-rose-300/20 bg-rose-500/10 px-3 text-xs font-bold text-rose-200 transition-colors hover:border-rose-300/35 hover:bg-rose-500/20 hover:text-white"
+            : "mt-2.5 min-h-9 w-full justify-center gap-2 rounded-xl border border-danger-border bg-card px-3 text-xs font-bold text-danger transition-colors hover:bg-danger-soft"
+        }
       />
     </div>
   );

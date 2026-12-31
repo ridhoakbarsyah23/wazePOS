@@ -222,48 +222,44 @@ export function CustomerManager({
       value: String(customers.length),
       hint: maxCustomers < 9999 ? `Kuota ${maxCustomers}` : "Tanpa batas",
       icon: Users,
-      iconClass: "bg-emerald-50 text-[#198760] border-emerald-100",
     },
     {
       label: "Pelanggan Setia",
       value: String(repeatCustomers),
       hint: "Belanja >1 kali",
       icon: UserRound,
-      iconClass: "bg-purple-50 text-purple-700 border-purple-100",
     },
     {
       label: "Total Belanja",
       value: formatRupiah(totalSpentAll),
       hint: `${totalTransactions} transaksi terkait`,
       icon: Wallet,
-      iconClass: "bg-amber-50 text-amber-700 border-amber-100",
     },
     {
       label: "Baru Bulan Ini",
       value: String(newThisMonth),
       hint: "Pelanggan terdaftar",
       icon: CalendarClock,
-      iconClass: "bg-blue-50 text-blue-700 border-blue-100",
     },
   ];
 
   return (
     <div className="space-y-5">
       {/* Statistik ringkas */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
             <div
               key={stat.label}
-              className="flex items-start justify-between gap-3 rounded-2xl border border-[#dfe8e3] bg-white p-4 shadow-[0_2px_12px_rgba(16,65,48,.04)] transition hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(16,65,48,.08)]"
+              className="flex items-start justify-between gap-3 rounded-2xl border border-line bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-brand/40"
             >
               <div className="min-w-0">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#627069]">{stat.label}</p>
-                <p className="mt-1 truncate text-xl font-black tracking-tight text-[#15211d]">{stat.value}</p>
-                <p className="mt-0.5 text-[10px] font-semibold text-[#8b9991]">{stat.hint}</p>
+                <p className="m-0 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-ink-muted">{stat.label}</p>
+                <p className="m-0 mt-1.5 truncate font-mono text-xl font-bold tracking-tight tabular-nums text-ink">{stat.value}</p>
+                <p className="m-0 mt-0.5 text-[11px] font-semibold text-ink-subtle">{stat.hint}</p>
               </div>
-              <span className={`grid size-10 shrink-0 place-items-center rounded-xl border ${stat.iconClass}`}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-brand-soft-border bg-brand-soft text-brand">
                 <Icon className="size-4.5" />
               </span>
             </div>
@@ -296,7 +292,8 @@ export function CustomerManager({
             type="button"
             onClick={() => setShowAddForm((current) => !current)}
             disabled={isQuotaReached}
-            className="h-10 rounded-xl bg-gradient-to-r from-[#198760] to-[#14714f] text-xs font-extrabold text-white shadow-[0_4px_14px_rgba(25,135,96,.25)] transition hover:scale-[1.02] hover:bg-[#14714f] active:scale-95"
+            size="sm"
+            className="h-10 px-4 text-xs"
           >
             {showAddForm ? <X className="size-4" /> : <Plus className="size-4" />}
             <span>{showAddForm ? "Tutup Formulir" : "Tambah Pelanggan"}</span>

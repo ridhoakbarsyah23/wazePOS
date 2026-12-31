@@ -2,9 +2,11 @@ import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { ArrowRight, Crown, Settings } from "lucide-react";
 import { redirect } from "next/navigation";
+import { AppFooter } from "@/components/shared/app-footer";
 import { AppHeader } from "@/components/shared/app-header";
 import { DashboardSetupManager } from "@/components/dashboard/dashboard-setup-manager";
 import { SettingsManager } from "@/components/settings/settings-manager";
+import { PageContainer, PageHeader } from "@/components/ui/page-shell";
 import { db } from "@/db";
 import { business, outlet } from "@/db/schema";
 import { requireDashboardAccess } from "@/server/access/dashboard-access";
@@ -41,7 +43,6 @@ export default async function SettingsPage() {
   const businessData = businessRows[0];
   if (!businessData) redirect("/onboarding");
 
-
   return (
     <AppHeader
       businessName={businessData.name}
@@ -53,59 +54,54 @@ export default async function SettingsPage() {
       allowDarkMode={allowDarkMode}
       plan={selectedPlan}
     >
-      <section className="mx-auto w-[min(1140px,calc(100%-24px))] py-6 sm:w-[min(1140px,calc(100%-40px))] sm:py-8 animate-page-enter">
-        <header className="flex items-start gap-3">
-          <span className="mt-0.5 grid size-10 shrink-0 place-items-center border border-[#cfe0d7] bg-white text-[#187c59]">
-            <Settings className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold tracking-[-0.7px] text-[#17211d]">Pengaturan</h1>
-            <p className="mt-1 text-sm leading-6 text-[#6c7a73]">
-              Kelola identitas usaha dan informasi gerai dari satu tempat.
-            </p>
-          </div>
-        </header>
+      <PageContainer className="space-y-6">
+        <PageHeader
+          icon={<Settings className="size-5" />}
+          kicker="Konfigurasi Bisnis"
+          title="Pengaturan"
+          description="Kelola identitas usaha, format struk, dan informasi gerai dari satu tempat."
+        />
 
-        <div className="mt-6">
-          <SettingsManager
-            initialBusiness={businessData}
-            allowReceiptSettings={canManageReceiptSettings}
-            initialReceiptSettings={normalizeReceiptSettings(businessData.receiptSettings)}
-          />
-        </div>
+        <SettingsManager
+          initialBusiness={businessData}
+          allowReceiptSettings={canManageReceiptSettings}
+          initialReceiptSettings={normalizeReceiptSettings(businessData.receiptSettings)}
+        />
 
         {canManageOutlets ? (
-          <div className="mt-6">
-            <DashboardSetupManager
-              initialCategories={[]}
-              initialOutlets={outlets}
-              showQuickProduct={false}
-              showCategories={false}
-            />
-          </div>
+          <DashboardSetupManager
+            initialCategories={[]}
+            initialOutlets={outlets}
+            showQuickProduct={false}
+            showCategories={false}
+          />
         ) : (
-          <section className="mt-6 flex flex-col gap-4 rounded-2xl border border-[#eadfbf] bg-[#fffaf0] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <section className="flex flex-col gap-4 rounded-2xl border border-warning-border bg-warning-soft p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-[#f0d99a] bg-[#fff3cf] text-[#9a6a12]">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-warning-border bg-card text-warning">
                 <Crown className="size-5" />
               </span>
               <div>
-                <h2 className="text-sm font-extrabold text-[#533b12]">Multi-gerai tersedia di wazePOS Bisnis</h2>
-                <p className="mt-1 max-w-2xl text-xs leading-5 text-[#80652a]">
-                  wazePOS Tumbuh mendukung 1 gerai. Upgrade untuk menambah gerai dan mengelola operasional multi-cabang.
+                <h2 className="m-0 text-sm font-extrabold text-warning">
+                  Multi-gerai tersedia di wazePOS Bisnis
+                </h2>
+                <p className="m-0 mt-1 max-w-2xl text-xs leading-5 text-ink-secondary">
+                  wazePOS Tumbuh mendukung 1 gerai. Upgrade untuk menambah gerai dan mengelola
+                  operasional multi-cabang.
                 </p>
               </div>
             </div>
             <Link
               href="/subscription"
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#9a6a12] px-4 text-xs font-extrabold text-white transition hover:bg-[#7d550d]"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-4 text-xs font-extrabold text-white transition hover:bg-brand-hover"
             >
               Lihat wazePOS Bisnis
               <ArrowRight className="size-4" />
             </Link>
           </section>
         )}
-      </section>
+      </PageContainer>
+      <AppFooter businessName={businessData.name} />
     </AppHeader>
   );
 }

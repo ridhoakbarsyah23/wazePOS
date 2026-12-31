@@ -18,11 +18,19 @@ import {
 import Link from "next/link";
 import { db } from "@/db";
 import { outlet, sale, saleItem } from "@/db/schema";
+import { AppFooter } from "@/components/shared/app-footer";
 import { AppHeader } from "@/components/shared/app-header";
 import { PlanFeatureNotice } from "@/components/subscription/plan-feature-notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  FilterPanel,
+  PageContainer,
+  PageHeader,
+  SectionCard,
+  StatCard,
+} from "@/components/ui/page-shell";
+import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -32,7 +40,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireDashboardAccess } from "@/server/access/dashboard-access";
-import { REPORTS_PAGE_SIZE, getPageNumbers, pageDisabledClass, pageLinkClass } from "@/shared/pagination";
+import {
+  REPORTS_PAGE_SIZE,
+  getPageNumbers,
+  pageDisabledClass,
+  pageLinkClass,
+} from "@/shared/pagination";
 import { hasPlanFeature, normalizePlan } from "@/shared/billing/plans";
 import { formatReportRange } from "@/server/pos/reporting";
 import {
@@ -82,7 +95,14 @@ export default async function ReportsPage({
 
   const params = await searchParams;
   const saleFilters = parseSaleFilterParams(params);
-  const { fromKey, toKey, paymentMethod, transactionStatus: reportStatus, invoiceQuery, currentPage } = saleFilters;
+  const {
+    fromKey,
+    toKey,
+    paymentMethod,
+    transactionStatus: reportStatus,
+    invoiceQuery,
+    currentPage,
+  } = saleFilters;
 
   const outlets = await db
     .select({ id: outlet.id, name: outlet.name, slug: outlet.slug })
@@ -200,11 +220,11 @@ export default async function ReportsPage({
     switch (method.toLowerCase()) {
       case "cash":
       case "tunai":
-        return <Banknote className="size-3.5 text-[#198760]" />;
+        return <Banknote className="size-4 text-brand" />;
       case "qris":
-        return <QrCode className="size-3.5 text-blue-600" />;
+        return <QrCode className="size-4 text-brand" />;
       default:
-        return <CreditCard className="size-3.5 text-indigo-600" />;
+        return <CreditCard className="size-4 text-brand" />;
     }
   }
 
@@ -220,93 +240,14 @@ export default async function ReportsPage({
       allowDarkMode={allowDarkMode}
       plan={normalizePlan(currentSubscription?.plan)}
     >
-      <section className="mx-auto w-[min(1140px,calc(100%-32px))] py-8 sm:py-10 animate-page-enter">
-        <div className="flex flex-col gap-2">
-          <Badge variant="outline" className="w-fit">
-            <BarChart3 className="size-3.5" /> Analytics & Reports
-          </Badge>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-[-1.2px] text-[#15211d] sm:text-4xl">
-            Laporan Penjualan
-          </h1>
-          <p className="m-0 text-sm leading-relaxed text-[#627069]">
-            Periode {selectedPeriodLabel}
-          </p>
-        </div>
-
-        <div className="mt-5 border border-[#dfe8e3] bg-white">
-          <div className="flex items-center justify-between gap-3 border-b border-[#e5ebe8] px-4 py-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#17211d]">Filter laporan</h2>
-              <p className="mt-0.5 text-xs text-[#78857f]">Pilih periode dan rincian transaksi yang ingin ditampilkan.</p>
-            </div>
-            <Link href="/reports" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#68766f] hover:text-[#187c59]">
-              <RotateCcw className="size-3.5" /> Reset
-            </Link>
-          </div>
-
-          <form action="/reports" method="get" className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5 text-[#198760]" /> Dari tanggal</span>
-              <input
-                type="date"
-                name="from"
-                defaultValue={fromKey}
-                className="h-10 border border-[#dbe5df] bg-white px-3 text-sm text-[#15211d] outline-none focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10"
-              />
-            </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              Sampai tanggal
-              <input
-                type="date"
-                name="to"
-                defaultValue={toKey}
-                className="h-10 border border-[#dbe5df] bg-white px-3 text-sm text-[#15211d] outline-none focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10"
-              />
-            </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              Gerai
-              <select name="outlet" defaultValue={activeOutlet?.id ?? "all"} className="h-10 border border-[#dbe5df] bg-white px-3 text-sm text-[#15211d] outline-none focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10">
-                <option value="all">Semua gerai</option>
-                {outlets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              Pembayaran
-              <select name="payment" defaultValue={paymentMethod ?? "all"} className="h-10 border border-[#dbe5df] bg-white px-3 text-sm text-[#15211d] outline-none focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10">
-                <option value="all">Semua metode</option>
-                <option value="cash">Tunai</option>
-                <option value="qris">QRIS</option>
-                <option value="debit">Kartu debit</option>
-                <option value="credit">Kartu kredit</option>
-              </select>
-            </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              Status
-              <select name="status" defaultValue={reportStatus ?? "all"} className="h-10 border border-[#dbe5df] bg-white px-3 text-sm text-[#15211d] outline-none focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10">
-                <option value="all">Semua status</option>
-                <option value="completed">Selesai</option>
-                <option value="voided">Dibatalkan</option>
-              </select>
-            </label>
-            <Button type="submit" size="sm" className="h-10">
-              Terapkan filter
-            </Button>
-            <label className="relative grid gap-1.5 text-xs font-semibold text-[#52645c] sm:col-span-2 lg:col-span-5">
-              Cari nomor invoice
-              <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-[#87928d]" />
-              <input
-                name="q"
-                defaultValue={invoiceQuery}
-                maxLength={80}
-                placeholder="Contoh: INV-2026"
-                className="h-10 border border-[#dbe5df] bg-white pl-9 pr-3 text-sm text-[#15211d] outline-none placeholder:text-[#9aa59f] focus:border-[#198760] focus:ring-2 focus:ring-[#198760]/10"
-              />
-            </label>
-          </form>
-
-          <div className="flex flex-col gap-2 border-t border-[#e5ebe8] bg-[#fafbfa] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-[#6c7a73]">Ekspor mengikuti seluruh filter yang sedang aktif.</p>
-            {canExportReports ? (
+      <PageContainer className="space-y-6">
+        <PageHeader
+          icon={<BarChart3 className="size-5" />}
+          kicker="Analitik & Laporan"
+          title="Laporan Penjualan"
+          description={`Periode ${selectedPeriodLabel}`}
+          actions={
+            canExportReports ? (
               <Button asChild size="sm">
                 <a href={`/api/reports/export?${exportParams.toString()}`} download>
                   <FileSpreadsheet className="size-4" /> Ekspor Excel
@@ -317,385 +258,396 @@ export default async function ReportsPage({
                 <Link href="/subscription">Ekspor Excel tersedia di wazePOS Bisnis</Link>
               </Button>
             ) : (
-              <span className="text-xs font-semibold text-[#627069]">Ekspor Excel tersedia di wazePOS Bisnis.</span>
-            )}
-          </div>
+              <Badge variant="secondary">Ekspor Excel tersedia di wazePOS Bisnis</Badge>
+            )
+          }
+        />
+
+        <FilterPanel
+          title="Filter laporan"
+          description="Pilih periode dan rincian transaksi yang ingin ditampilkan. Ekspor Excel mengikuti seluruh filter aktif."
+          action={
+            <Link
+              href="/reports"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-ink-muted transition hover:bg-surface-hover hover:text-brand-deep"
+            >
+              <RotateCcw className="size-3.5" /> Reset
+            </Link>
+          }
+        >
+          <form
+            action="/reports"
+            method="get"
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
+          >
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              <span className="flex items-center gap-1.5">
+                <CalendarDays className="size-3.5 text-brand" /> Dari tanggal
+              </span>
+              <input
+                type="date"
+                name="from"
+                defaultValue={fromKey}
+                className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
+              />
+            </label>
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              Sampai tanggal
+              <input
+                type="date"
+                name="to"
+                defaultValue={toKey}
+                className="h-10 rounded-xl border border-line-strong bg-subtle px-3 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
+              />
+            </label>
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              Gerai
+              <Select name="outlet" defaultValue={activeOutlet?.id ?? "all"}>
+                <option value="all">Semua gerai</option>
+                {outlets.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              Pembayaran
+              <Select name="payment" defaultValue={paymentMethod ?? "all"}>
+                <option value="all">Semua metode</option>
+                <option value="cash">Tunai</option>
+                <option value="qris">QRIS</option>
+                <option value="debit">Kartu debit</option>
+                <option value="credit">Kartu kredit</option>
+              </Select>
+            </label>
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              Status
+              <Select name="status" defaultValue={reportStatus ?? "all"}>
+                <option value="all">Semua status</option>
+                <option value="completed">Selesai</option>
+                <option value="voided">Dibatalkan</option>
+              </Select>
+            </label>
+            <Button type="submit">Terapkan filter</Button>
+
+            <label className="relative grid gap-1.5 text-xs font-bold text-ink-secondary sm:col-span-2 lg:col-span-6">
+              Cari nomor invoice
+              <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-ink-subtle" />
+              <input
+                name="q"
+                defaultValue={invoiceQuery}
+                maxLength={80}
+                placeholder="Contoh: INV-2026"
+                className="h-10 rounded-xl border border-line-strong bg-subtle pl-9 pr-3 text-sm text-ink outline-none transition placeholder:text-ink-subtle focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
+              />
+            </label>
+          </form>
+        </FilterPanel>
+
+        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Omzet Bersih"
+            value={`Rp ${total.toLocaleString("id-ID")}`}
+            subtext="Total penerimaan transaksi sukses"
+            tone="brand"
+            icon={<Wallet className="size-4.5" />}
+          />
+          <StatCard
+            label="Transaksi Berhasil"
+            value={totalTransactions}
+            subtext="Struk penjualan selesai tercatat"
+            icon={<Receipt className="size-4.5" />}
+          />
+          <StatCard
+            label="Rata-rata Transaksi"
+            value={`Rp ${averageTransaction.toLocaleString("id-ID")}`}
+            subtext="Nilai rata-rata setiap transaksi"
+            icon={<TrendingUp className="size-4.5" />}
+          />
+          <StatCard
+            label="Total Diskon"
+            value={`Rp ${totalDiscount.toLocaleString("id-ID")}`}
+            subtext="Potongan pada transaksi berhasil"
+            tone="warning"
+            icon={<Receipt className="size-4.5" />}
+          />
         </div>
 
-        {/* Financial summary */}
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Card className="relative overflow-hidden border-[#cae8d9] bg-white">
-            <div className="absolute right-3 top-3 grid size-10 place-items-center rounded-xl bg-[#eaf7f0] text-[#198760]">
-              <Wallet className="size-5" />
-            </div>
-            <CardContent className="p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#627069]">
-                Omzet Bersih
-              </span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#198760]">
-                Rp {total.toLocaleString("id-ID")}
-              </h2>
-              <p className="mt-1 text-xs text-[#758a80]">Total penerimaan transaksi sukses</p>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden border-[#dfe8e3] bg-white">
-            <div className="absolute right-3 top-3 grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-600">
-              <Receipt className="size-5" />
-            </div>
-            <CardContent className="p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#627069]">
-                Transaksi Berhasil
-              </span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#15211d]">
-                {totalTransactions}
-              </h2>
-              <p className="mt-1 text-xs text-[#758a80]">Struk penjualan selesai tercatat</p>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden border-[#dfe8e3] bg-white">
-            <div className="absolute right-3 top-3 grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-              <TrendingUp className="size-5" />
-            </div>
-            <CardContent className="p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#627069]">
-                Rata-rata Transaksi
-              </span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#15211d]">
-                Rp {averageTransaction.toLocaleString("id-ID")}
-              </h2>
-              <p className="mt-1 text-xs text-[#758a80]">Nilai rata-rata setiap transaksi</p>
-            </CardContent>
-          </Card>
-
-          <Card className="relative overflow-hidden border-[#dfe8e3] bg-white">
-            <div className="absolute right-3 top-3 grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-600">
-              <Receipt className="size-5" />
-            </div>
-            <CardContent className="p-5">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#627069]">Total Diskon</span>
-              <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#15211d]">
-                Rp {totalDiscount.toLocaleString("id-ID")}
-              </h2>
-              <p className="mt-1 text-xs text-[#758a80]">Potongan pada transaksi berhasil</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* 2 Grid: Produk Terlaris & Metode Pembayaran */}
-        <div className="mt-7 grid gap-6 lg:grid-cols-2">
-          {/* Produk Terlaris */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-3">
-                <span className="grid size-9 place-items-center rounded-xl bg-[#eaf7f0] text-[#198760]">
-                  <TrendingUp className="size-4" />
-                </span>
-                <div>
-                  <CardTitle className="text-base">Produk Terlaris</CardTitle>
-                  <CardDescription className="text-xs">
-                    Peringkat dari {totalItemsSold.toLocaleString("id-ID")} item yang terjual.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0 sm:p-6 sm:pt-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10 text-center font-bold">#</TableHead>
-                    <TableHead className="font-bold">Menu</TableHead>
-                    <TableHead className="text-center font-bold">Qty</TableHead>
-                    <TableHead className="text-right font-bold">Total Nilai</TableHead>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <SectionCard
+            icon={<TrendingUp className="size-4" />}
+            title="Produk Terlaris"
+            description={`Peringkat dari ${totalItemsSold.toLocaleString("id-ID")} item yang terjual.`}
+            contentClassName="p-0"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10 text-center">#</TableHead>
+                  <TableHead>Menu</TableHead>
+                  <TableHead className="text-center">Qty</TableHead>
+                  <TableHead className="text-right">Total Nilai</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {topProducts.map((item, idx) => (
+                  <TableRow key={item.productName}>
+                    <TableCell className="text-center font-mono text-xs font-bold text-ink-muted">
+                      {idx + 1}
+                    </TableCell>
+                    <TableCell className="text-sm font-bold text-ink">
+                      {item.productName}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {item.quantity} item
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold tabular-nums text-brand-deep">
+                      Rp {Number(item.revenue).toLocaleString("id-ID")}
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {topProducts.map((item, idx) => (
-                    <TableRow key={item.productName}>
-                      <TableCell className="text-center font-bold text-xs text-[#71857c]">
-                        {idx + 1}
-                      </TableCell>
-                      <TableCell className="font-semibold text-sm text-[#15211d]">
-                        {item.productName}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="outline" className="font-mono text-xs">
-                          {item.quantity} item
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right font-bold text-[#198760]">
-                        Rp {Number(item.revenue).toLocaleString("id-ID")}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {topProducts.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="py-6 text-center text-[#627069]">
-                        Belum ada penjualan produk untuk filter ini.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+                ))}
+                {topProducts.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="py-8 text-center text-ink-muted">
+                      Belum ada penjualan produk untuk filter ini.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </SectionCard>
 
-          {/* Metode Pembayaran */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-3">
-                <span className="grid size-9 place-items-center rounded-xl bg-[#eaf7f0] text-[#198760]">
-                  <CreditCard className="size-4" />
-                </span>
-                <div>
-                  <CardTitle className="text-base">Metode Pembayaran</CardTitle>
-                  <CardDescription className="text-xs">
-                    Rincian omzet berdasarkan kanal pembayaran pelanggan.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {Object.entries(paymentTotals).map(([method, amount]) => {
-                  const percentage = total > 0 ? Math.round((amount / total) * 100) : 0;
-                  return (
-                    <div
-                      key={method}
-                      className="flex items-center justify-between rounded-xl border border-[#e8f1ec] bg-[#f9fbf9] p-3.5"
-                    >
+          <SectionCard
+            icon={<CreditCard className="size-4" />}
+            title="Metode Pembayaran"
+            description="Rincian omzet berdasarkan kanal pembayaran pelanggan."
+          >
+            <div className="space-y-3">
+              {Object.entries(paymentTotals).map(([method, amount]) => {
+                const percentage = total > 0 ? Math.round((amount / total) * 100) : 0;
+                return (
+                  <div
+                    key={method}
+                    className="rounded-xl border border-line-subtle bg-subtle/60 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="grid size-8 place-items-center rounded-lg bg-white border border-[#dfe8e3]">
+                        <span className="grid size-8 place-items-center rounded-lg border border-line bg-card">
                           {getPaymentIcon(method)}
                         </span>
                         <div>
-                          <strong className="text-sm uppercase text-[#15211d]">{method}</strong>
-                          <p className="m-0 text-[11px] text-[#71857c]">{percentage}% dari omzet</p>
+                          <strong className="text-sm uppercase text-ink">{method}</strong>
+                          <p className="m-0 text-[11px] text-ink-muted">{percentage}% dari omzet</p>
                         </div>
                       </div>
-                      <span className="font-extrabold text-sm text-[#198760]">
+                      <span className="font-mono text-sm font-bold tabular-nums text-brand-deep">
                         Rp {amount.toLocaleString("id-ID")}
                       </span>
                     </div>
-                  );
-                })}
-                {Object.keys(paymentTotals).length === 0 && (
-                  <p className="py-6 text-center text-sm text-[#627069]">
-                    Belum ada pembayaran yang sesuai dengan filter.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-hover">
+                      <div
+                        className="h-full rounded-full bg-brand"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {Object.keys(paymentTotals).length === 0 && (
+                <p className="py-6 text-center text-sm text-ink-muted">
+                  Belum ada pembayaran yang sesuai dengan filter.
+                </p>
+              )}
+            </div>
+          </SectionCard>
         </div>
 
-        {/* Tabel Transaksi Berhasil */}
-        <Card className="mt-7">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-[#eaf7f0] text-[#198760]">
-                  <Receipt className="size-5" />
-                </span>
-                <div>
-                  <CardTitle className="text-lg">Transaksi Berhasil</CardTitle>
-                  <CardDescription className="text-xs">
-                    Klik nomor invoice untuk melihat rincian nota dan opsi cetak thermal atau kirim WhatsApp.
-                  </CardDescription>
-                </div>
-              </div>
-              <Badge variant="outline">
-                {totalTransactions > 0 ? `Halaman ${page} dari ${totalPages}` : "Belum ada transaksi"}
-              </Badge>
+        <SectionCard
+          icon={<Receipt className="size-4.5" />}
+          title="Transaksi Berhasil"
+          description="Klik nomor invoice untuk melihat rincian nota dan opsi cetak thermal atau kirim WhatsApp."
+          action={
+            <Badge variant="outline">
+              {totalTransactions > 0 ? `Halaman ${page} dari ${totalPages}` : "Belum ada transaksi"}
+            </Badge>
+          }
+          contentClassName="p-0"
+        >
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>No. Invoice</TableHead>
+                <TableHead>Gerai</TableHead>
+                <TableHead>Tanggal &amp; Waktu</TableHead>
+                <TableHead>Metode</TableHead>
+                <TableHead className="text-right">Total Pembayaran</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pageRows.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Link
+                      href={`/sales/${item.id}`}
+                      className="inline-flex items-center gap-1 font-mono text-xs font-bold text-brand-deep hover:underline"
+                    >
+                      <span>{item.invoiceNumber}</span>
+                      <ExternalLink className="size-3" />
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5 text-xs text-ink-secondary">
+                      <Store className="size-3 text-brand" />
+                      <span>{item.outletName}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs text-ink-muted">
+                    {new Date(item.createdAt).toLocaleString("id-ID", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="text-[10px] uppercase">
+                      {item.paymentMethod}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-bold tabular-nums text-ink">
+                    Rp {Number(item.total).toLocaleString("id-ID")}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {pageRows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="py-8 text-center text-ink-muted">
+                    Belum ada transaksi berhasil yang sesuai dengan filter.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+
+          {pageRows.length > 0 && (
+            <div className="flex flex-col gap-3 border-t border-line-subtle px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="m-0 text-xs text-ink-muted">
+                Menampilkan{" "}
+                <span className="font-bold text-ink">
+                  {rangeStart}&ndash;{rangeEnd}
+                </span>{" "}
+                dari <span className="font-bold text-ink">{totalTransactions}</span> transaksi
+                berhasil
+              </p>
+              <nav className="flex flex-wrap items-center gap-1" aria-label="Navigasi halaman">
+                {page > 1 ? (
+                  <Link href={pageHref(page - 1)} className={pageLinkClass}>
+                    Sebelumnya
+                  </Link>
+                ) : (
+                  <span aria-disabled className={pageDisabledClass}>
+                    Sebelumnya
+                  </span>
+                )}
+                {pageNumbers.map((item, index) =>
+                  item === "ellipsis" ? (
+                    <span key={`ellipsis-${index}`} className="px-1 text-xs text-ink-subtle">
+                      &hellip;
+                    </span>
+                  ) : item === page ? (
+                    <span
+                      key={item}
+                      aria-current="page"
+                      className="grid size-8 place-items-center rounded-lg bg-brand-soft text-xs font-bold text-brand-deep"
+                    >
+                      {item}
+                    </span>
+                  ) : (
+                    <Link
+                      key={item}
+                      href={pageHref(item)}
+                      className="grid size-8 place-items-center rounded-lg text-xs font-semibold text-ink-muted transition hover:bg-surface-hover hover:text-brand-deep"
+                    >
+                      {item}
+                    </Link>
+                  ),
+                )}
+                {hasNext ? (
+                  <Link href={pageHref(page + 1)} className={pageLinkClass}>
+                    Berikutnya
+                  </Link>
+                ) : (
+                  <span aria-disabled className={pageDisabledClass}>
+                    Berikutnya
+                  </span>
+                )}
+              </nav>
             </div>
-          </CardHeader>
-          <CardContent className="p-0 sm:p-6 sm:pt-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="font-bold">No. Invoice</TableHead>
-                    <TableHead className="font-bold">Gerai</TableHead>
-                    <TableHead className="font-bold">Tanggal &amp; Waktu</TableHead>
-                    <TableHead className="font-bold">Metode</TableHead>
-                    <TableHead className="text-right font-bold">Total Pembayaran</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pageRows.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
+          )}
+        </SectionCard>
+
+        {voidedSales.length > 0 && (
+          <SectionCard
+            className="border-danger-border"
+            headerClassName="bg-danger-soft/50 border-danger-border/60"
+            icon={<Ban className="size-4.5 text-danger" />}
+            title={<span className="text-danger">Transaksi Dibatalkan</span>}
+            description="Transaksi berikut telah dibatalkan oleh pengelola, stok barang otomatis dikembalikan, dan tidak dihitung ke omzet."
+            contentClassName="p-0"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>No. Invoice</TableHead>
+                  <TableHead>Gerai</TableHead>
+                  <TableHead>Waktu Pembatalan</TableHead>
+                  <TableHead>Metode</TableHead>
+                  <TableHead className="text-right">Nominal Dibatalkan</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {voidedSales.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
                         <Link
                           href={`/sales/${item.id}`}
-                          className="inline-flex items-center gap-1 font-mono font-bold text-xs text-[#198760] hover:underline"
+                          className="font-mono text-xs font-bold text-danger line-through hover:underline"
                         >
-                          <span>{item.invoiceNumber}</span>
-                          <ExternalLink className="size-3" />
+                          {item.invoiceNumber}
                         </Link>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1 text-xs text-[#52645c]">
-                          <Store className="size-3 text-[#198760]" />
-                          <span>{item.outletName}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-[#627069]">
-                        {new Date(item.createdAt).toLocaleString("id-ID", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-[10px] uppercase font-bold">
-                          {item.paymentMethod}
+                        <Badge variant="destructive" className="text-[10px]">
+                          BATAL
                         </Badge>
-                      </TableCell>
-                      <TableCell className="text-right font-bold text-[#15211d]">
-                        Rp {Number(item.total).toLocaleString("id-ID")}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                  {pageRows.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="py-8 text-center text-[#627069]">
-                        Belum ada transaksi berhasil yang sesuai dengan filter.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-
-            {pageRows.length > 0 && (
-              <div className="flex flex-col gap-3 border-t border-[#e5ebe8] px-1 py-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="m-0 text-xs text-[#78857f]">
-                  Menampilkan <span className="font-semibold text-[#44534c]">{rangeStart}&ndash;{rangeEnd}</span> dari{" "}
-                  <span className="font-semibold text-[#44534c]">{totalTransactions}</span> transaksi berhasil
-                </p>
-                <nav className="flex flex-wrap items-center gap-1" aria-label="Navigasi halaman">
-                  {page > 1 ? (
-                    <Link href={pageHref(page - 1)} className={pageLinkClass}>
-                      Sebelumnya
-                    </Link>
-                  ) : (
-                    <span aria-disabled className={pageDisabledClass}>
-                      Sebelumnya
-                    </span>
-                  )}
-                  {pageNumbers.map((item, index) =>
-                    item === "ellipsis" ? (
-                      <span key={`ellipsis-${index}`} className="px-1 text-xs text-[#9aa69f]">
-                        &hellip;
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-ink-secondary">{item.outletName}</TableCell>
+                    <TableCell className="text-xs text-ink-muted">
+                      {new Date(item.voidedAt ?? item.createdAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-mono text-xs uppercase text-ink-muted">
+                        {item.paymentMethod}
                       </span>
-                    ) : item === page ? (
-                      <span
-                        key={item}
-                        aria-current="page"
-                        className="grid size-8 place-items-center rounded-lg bg-[#eaf7f0] text-xs font-bold text-[#187c59]"
-                      >
-                        {item}
-                      </span>
-                    ) : (
-                      <Link
-                        key={item}
-                        href={pageHref(item)}
-                        className="grid size-8 place-items-center rounded-lg text-xs font-semibold text-[#68766f] transition hover:bg-[#f3f8f5] hover:text-[#187c59]"
-                      >
-                        {item}
-                      </Link>
-                    ),
-                  )}
-                  {hasNext ? (
-                    <Link href={pageHref(page + 1)} className={pageLinkClass}>
-                      Berikutnya
-                    </Link>
-                  ) : (
-                    <span aria-disabled className={pageDisabledClass}>
-                      Berikutnya
-                    </span>
-                  )}
-                </nav>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Audit Transaksi Dibatalkan jika ada */}
-        {voidedSales.length > 0 && (
-          <Card className="mt-7 border-rose-200 bg-rose-50/20">
-            <CardHeader>
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-rose-100 text-rose-600">
-                  <Ban className="size-5" />
-                </span>
-                <div>
-                  <CardTitle className="text-lg text-rose-900">
-                    Transaksi Dibatalkan
-                  </CardTitle>
-                  <CardDescription className="text-xs text-rose-700">
-                    Transaksi berikut telah dibatalkan oleh pengelola, stok barang telah otomatis dikembalikan, dan tidak dihitung ke dalam omzet.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0 sm:p-6 sm:pt-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-rose-200">
-                      <TableHead className="font-bold text-rose-900">No. Invoice</TableHead>
-                      <TableHead className="font-bold text-rose-900">Gerai</TableHead>
-                      <TableHead className="font-bold text-rose-900">Waktu Pembatalan</TableHead>
-                      <TableHead className="font-bold text-rose-900">Metode</TableHead>
-                      <TableHead className="text-right font-bold text-rose-900">Nominal Dibatalkan</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {voidedSales.map((item) => (
-                      <TableRow key={item.id} className="border-rose-100">
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Link
-                              href={`/sales/${item.id}`}
-                              className="font-mono text-xs font-bold text-rose-600 line-through hover:underline"
-                            >
-                              {item.invoiceNumber}
-                            </Link>
-                            <Badge variant="destructive" className="text-[10px]">
-                              BATAL
-                            </Badge>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-xs text-[#52645c]">
-                          {item.outletName}
-                        </TableCell>
-                        <TableCell className="text-xs text-[#627069]">
-                          {new Date(item.voidedAt ?? item.createdAt).toLocaleString("id-ID", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-xs font-mono uppercase text-[#627069]">
-                            {item.paymentMethod}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right font-bold text-rose-600 line-through">
-                          Rp {Number(item.total).toLocaleString("id-ID")}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-bold tabular-nums text-danger line-through">
+                      Rp {Number(item.total).toLocaleString("id-ID")}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </SectionCard>
         )}
-      </section>
+      </PageContainer>
+      <AppFooter businessName={membership.businessName} />
     </AppHeader>
   );
 }

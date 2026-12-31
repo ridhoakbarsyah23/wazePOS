@@ -14,8 +14,27 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 import Link from "next/link";
+import { AppFooter } from "@/components/shared/app-footer";
 import { AppHeader } from "@/components/shared/app-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  EmptyState,
+  FilterPanel,
+  PageContainer,
+  PageHeader,
+  SectionCard,
+  StatCard,
+} from "@/components/ui/page-shell";
+import { Select } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { db } from "@/db";
 import { customer, outlet, sale, user } from "@/db/schema";
 import { requireDashboardAccess } from "@/server/access/dashboard-access";
@@ -34,9 +53,9 @@ import {
 } from "@/server/pos/sale-filters";
 
 function paymentIcon(method: string) {
-  if (method === "cash") return <Banknote className="size-3.5" />;
-  if (method === "qris") return <QrCode className="size-3.5" />;
-  return <CreditCard className="size-3.5" />;
+  if (method === "cash") return <Banknote className="size-3.5 text-brand" />;
+  if (method === "qris") return <QrCode className="size-3.5 text-brand" />;
+  return <CreditCard className="size-3.5 text-brand" />;
 }
 
 export default async function TransactionsPage({
@@ -58,7 +77,8 @@ export default async function TransactionsPage({
 
   const params = await searchParams;
   const saleFilters = parseSaleFilterParams(params);
-  const { fromKey, toKey, paymentMethod, transactionStatus, invoiceQuery, currentPage } = saleFilters;
+  const { fromKey, toKey, paymentMethod, transactionStatus, invoiceQuery, currentPage } =
+    saleFilters;
 
   const outlets = await db
     .select({ id: outlet.id, name: outlet.name, slug: outlet.slug })
@@ -134,185 +154,271 @@ export default async function TransactionsPage({
       allowDarkMode={allowDarkMode}
       plan={normalizePlan(currentSubscription?.plan)}
     >
-      <section className="mx-auto w-[min(1180px,calc(100%-24px))] py-6 animate-page-enter sm:w-[min(1180px,calc(100%-40px))] sm:py-8">
-        <header className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#187c59]">
-              <History className="size-4" /> Riwayat transaksi
-            </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-[-0.7px] text-[#17211d]">Semua transaksi</h1>
-            <p className="mt-1 text-sm text-[#6c7a73]">
-              {membership.role === "cashier"
-                ? "Lihat transaksi yang Anda proses dan buka kembali detail struknya."
-                : "Periksa transaksi seluruh gerai dan buka detail struk kapan saja."}
-            </p>
-          </div>
-          <p className="text-xs text-[#78857f]">Periode {formatReportRange(fromKey, toKey)}</p>
-        </header>
+      <PageContainer className="space-y-6">
+        <PageHeader
+          icon={<History className="size-5" />}
+          kicker="Riwayat Transaksi"
+          title="Semua transaksi"
+          description={
+            membership.role === "cashier"
+              ? "Lihat transaksi yang Anda proses dan buka kembali detail struknya."
+              : "Periksa transaksi seluruh gerai dan buka detail struk kapan saja."
+          }
+          actions={
+            <Badge variant="outline" className="text-xs">
+              <CalendarDays className="size-3.5 text-brand" />
+              Periode {formatReportRange(fromKey, toKey)}
+            </Badge>
+          }
+        />
 
-        <div className="mt-5 border border-[#d9e2dd] bg-white">
-          <div className="flex items-center justify-between border-b border-[#e5ebe8] px-4 py-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#17211d]">Cari transaksi</h2>
-              <p className="mt-0.5 text-xs text-[#78857f]">Gunakan filter untuk menemukan struk lebih cepat.</p>
-            </div>
-            <Link href="/transactions" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#68766f] hover:text-[#187c59]">
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          <StatCard
+            label="Ditemukan"
+            value={resultCount}
+            subtext="Total struk sesuai filter"
+            icon={<ReceiptText className="size-4.5" />}
+          />
+          <StatCard
+            label="Nilai selesai"
+            value={`Rp ${completedTotal.toLocaleString("id-ID")}`}
+            subtext="Transaksi berstatus selesai"
+            tone="brand"
+            icon={<Banknote className="size-4.5" />}
+          />
+          <StatCard
+            label="Dibatalkan"
+            value={voidedCount}
+            subtext={voidedCount > 0 ? "Stok otomatis dikembalikan" : "Tidak ada pembatalan"}
+            tone={voidedCount > 0 ? "danger" : "default"}
+            icon={<RotateCcw className="size-4.5" />}
+          />
+        </div>
+
+        <FilterPanel
+          title="Cari transaksi"
+          description="Gunakan filter periode, gerai, atau nomor invoice untuk menemukan struk lebih cepat."
+          action={
+            <Link
+              href="/transactions"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold text-ink-muted transition hover:bg-surface-hover hover:text-brand-deep"
+            >
               <RotateCcw className="size-3.5" /> Reset
             </Link>
-          </div>
-
-          <form action="/transactions" method="get" className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
-            <label className="relative grid gap-1.5 text-xs font-semibold text-[#52645c] sm:col-span-2 lg:col-span-2">
+          }
+        >
+          <form
+            action="/transactions"
+            method="get"
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end"
+          >
+            <label className="relative grid gap-1.5 text-xs font-bold text-ink-secondary sm:col-span-2 lg:col-span-2">
               Nomor invoice
-              <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-[#87928d]" />
+              <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-ink-subtle" />
               <input
                 name="q"
                 defaultValue={invoiceQuery}
                 maxLength={80}
                 placeholder="Cari invoice..."
-                className="h-10 border border-[#d6e0db] bg-white pl-9 pr-3 text-sm outline-none focus:border-[#187c59] focus:ring-2 focus:ring-[#187c59]/10"
+                className="h-10 rounded-xl border border-line-strong bg-subtle pl-9 pr-3 text-sm text-ink outline-none transition placeholder:text-ink-subtle focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
               />
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              <span className="flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="size-3.5 text-[#187c59]" /> Dari</span>
+
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              <span className="flex items-center gap-1.5">
+                <CalendarDays aria-hidden="true" className="size-3.5 text-brand" /> Dari
+              </span>
               <span className="relative block">
                 <input
                   type="date"
                   name="from"
                   defaultValue={fromKey}
-                  className="date-picker-modern h-11 w-full rounded-xl border border-[#cfdcd5] bg-[#fbfffd] px-3 pr-11 text-sm font-semibold text-[#17211d] outline-none shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_1px_2px_rgba(16,65,48,.04)] transition focus:border-[#1f9b72] focus:bg-white focus:ring-4 focus:ring-[#1f9b72]/10"
+                  className="date-picker-modern h-10 w-full rounded-xl border border-line-strong bg-subtle px-3 pr-10 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
                 />
-                <CalendarDays aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#1f9b72]" />
+                <CalendarDays
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-brand"
+                />
               </span>
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
-              <span className="flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="size-3.5 text-[#187c59]" /> Sampai</span>
+
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
+              <span className="flex items-center gap-1.5">
+                <CalendarDays aria-hidden="true" className="size-3.5 text-brand" /> Sampai
+              </span>
               <span className="relative block">
                 <input
                   type="date"
                   name="to"
                   defaultValue={toKey}
-                  className="date-picker-modern h-11 w-full rounded-xl border border-[#cfdcd5] bg-[#fbfffd] px-3 pr-11 text-sm font-semibold text-[#17211d] outline-none shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_1px_2px_rgba(16,65,48,.04)] transition focus:border-[#1f9b72] focus:bg-white focus:ring-4 focus:ring-[#1f9b72]/10"
+                  className="date-picker-modern h-10 w-full rounded-xl border border-line-strong bg-subtle px-3 pr-10 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
                 />
-                <CalendarDays aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#1f9b72]" />
+                <CalendarDays
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-brand"
+                />
               </span>
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c]">
+
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary">
               Status
-              <select name="status" defaultValue={transactionStatus ?? "all"} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#187c59]">
+              <Select name="status" defaultValue={transactionStatus ?? "all"}>
                 <option value="all">Semua status</option>
                 <option value="completed">Selesai</option>
                 <option value="voided">Dibatalkan</option>
-              </select>
+              </Select>
             </label>
-            <Button type="submit" className="h-10">Tampilkan</Button>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c] sm:col-span-1 lg:col-span-2">
+
+            <Button type="submit">Tampilkan</Button>
+
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary sm:col-span-1 lg:col-span-3">
               Gerai
-              <select name="outlet" defaultValue={activeOutlet?.id ?? "all"} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#187c59]">
+              <Select name="outlet" defaultValue={activeOutlet?.id ?? "all"}>
                 <option value="all">Semua gerai</option>
-                {outlets.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
+                {outlets.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </Select>
             </label>
-            <label className="grid gap-1.5 text-xs font-semibold text-[#52645c] sm:col-span-1 lg:col-span-2">
+
+            <label className="grid gap-1.5 text-xs font-bold text-ink-secondary sm:col-span-1 lg:col-span-3">
               Pembayaran
-              <select name="payment" defaultValue={paymentMethod ?? "all"} className="h-10 border border-[#d6e0db] bg-white px-2 text-sm outline-none focus:border-[#187c59]">
+              <Select name="payment" defaultValue={paymentMethod ?? "all"}>
                 <option value="all">Semua metode</option>
                 <option value="cash">Tunai</option>
                 <option value="qris">QRIS</option>
                 <option value="debit">Kartu debit</option>
                 <option value="credit">Kartu kredit</option>
-              </select>
+              </Select>
             </label>
           </form>
-        </div>
+        </FilterPanel>
 
-        <div className="mt-4 grid grid-cols-3 border border-[#d9e2dd] bg-white">
-          <div className="p-3 sm:p-4">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#78857f]">Ditemukan</span>
-            <strong className="mt-1 block text-lg text-[#17211d] sm:text-xl">{resultCount}</strong>
-          </div>
-          <div className="border-x border-[#e5ebe8] p-3 sm:p-4">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#78857f]">Nilai selesai</span>
-            <strong className="mt-1 block truncate text-sm text-[#187c59] sm:text-xl">Rp {completedTotal.toLocaleString("id-ID")}</strong>
-          </div>
-          <div className="p-3 sm:p-4">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#78857f]">Dibatalkan</span>
-            <strong className={`mt-1 block text-lg sm:text-xl ${voidedCount > 0 ? "text-rose-600" : "text-[#17211d]"}`}>{voidedCount}</strong>
-          </div>
-        </div>
-
-        <div className="mt-4 overflow-hidden border border-[#d9e2dd] bg-white">
-          <div className="flex items-center justify-between border-b border-[#e5ebe8] px-4 py-3">
-            <div className="flex items-center gap-2">
-              <ReceiptText className="size-4 text-[#187c59]" />
-              <h2 className="text-sm font-bold text-[#17211d]">Daftar transaksi</h2>
-            </div>
-            <span className="text-xs text-[#78857f]">
+        <SectionCard
+          icon={<ReceiptText className="size-4.5" />}
+          title="Daftar transaksi"
+          description="Klik detail untuk meninjau struk, mencetak ulang, atau membagikan via WhatsApp."
+          action={
+            <Badge variant="outline">
               {resultCount > 0 ? `Halaman ${page} dari ${totalPages}` : "Belum ada transaksi"}
-            </span>
-          </div>
-
-          <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-full text-left text-sm">
-              <thead className="bg-[#fafbfa] text-xs font-semibold text-[#68766f]">
-                <tr>
-                  <th className="px-4 py-3">Invoice</th>
-                  <th className="px-4 py-3">Waktu</th>
-                  <th className="px-4 py-3">Gerai &amp; kasir</th>
-                  <th className="px-4 py-3">Pembayaran</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Total</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
+            </Badge>
+          }
+          contentClassName="p-0"
+        >
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invoice</TableHead>
+                  <TableHead>Waktu</TableHead>
+                  <TableHead>Gerai &amp; kasir</TableHead>
+                  <TableHead>Pembayaran</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {pageRows.map((item) => (
-                  <tr key={item.id} className="border-t border-[#edf1ef] hover:bg-[#f8fbf9]">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#17211d]">{item.invoiceNumber}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-[#68766f]">{new Date(item.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</td>
-                    <td className="px-4 py-3">
-                      <span className="flex items-center gap-1 text-xs font-medium"><Store className="size-3 text-[#187c59]" /> {item.outletName}</span>
-                      <span className="mt-1 flex items-center gap-1 text-[11px] text-[#78857f]"><UserRound className="size-3" /> {item.cashierName}</span>
+                  <TableRow key={item.id}>
+                    <TableCell className="font-mono text-xs font-bold text-ink">
+                      {item.invoiceNumber}
+                    </TableCell>
+                    <TableCell className="text-xs text-ink-muted">
+                      {new Date(item.createdAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </TableCell>
+                    <TableCell>
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                        <Store className="size-3 text-brand" /> {item.outletName}
+                      </span>
+                      <span className="mt-1 flex items-center gap-1.5 text-[11px] text-ink-muted">
+                        <UserRound className="size-3" /> {item.cashierName}
+                      </span>
                       {item.customerName && (
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-[#106348]">
+                        <span className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-brand-deep">
                           <UserRoundCheck className="size-3" /> {item.customerName}
                         </span>
                       )}
-                    </td>
-                    <td className="px-4 py-3"><span className="inline-flex items-center gap-1.5 text-xs text-[#44534c]">{paymentIcon(item.paymentMethod)} {paymentLabel(item.paymentMethod)}</span></td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex px-2 py-1 text-[10px] font-bold ${item.status === "completed" ? "bg-[#eaf7f0] text-[#187c59]" : "bg-rose-50 text-rose-700"}`}>
-                        {item.status === "completed" ? "Selesai" : "Dibatalkan"}
+                    </TableCell>
+                    <TableCell>
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+                        {paymentIcon(item.paymentMethod)} {paymentLabel(item.paymentMethod)}
                       </span>
-                    </td>
-                    <td className={`px-4 py-3 text-right font-bold ${item.status === "voided" ? "text-rose-600 line-through" : "text-[#17211d]"}`}>Rp {Number(item.total).toLocaleString("id-ID")}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Link href={`/sales/${item.id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-[#187c59] hover:underline">
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={item.status === "completed" ? "default" : "destructive"}>
+                        {item.status === "completed" ? "Selesai" : "Dibatalkan"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell
+                      className={`text-right font-mono font-bold tabular-nums ${
+                        item.status === "voided" ? "text-danger line-through" : "text-ink"
+                      }`}
+                    >
+                      Rp {Number(item.total).toLocaleString("id-ID")}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link
+                        href={`/sales/${item.id}`}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-brand-deep hover:underline"
+                      >
                         Detail <ExternalLink className="size-3" />
                       </Link>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
-          <div className="divide-y divide-[#edf1ef] md:hidden">
+          <div className="divide-y divide-line-subtle md:hidden">
             {pageRows.map((item) => (
-              <Link key={item.id} href={`/sales/${item.id}`} className="block p-4 active:bg-[#f3f8f5]">
+              <Link
+                key={item.id}
+                href={`/sales/${item.id}`}
+                className="block p-4 transition-colors active:bg-surface-hover"
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <span className="block truncate font-mono text-xs font-semibold text-[#17211d]">{item.invoiceNumber}</span>
-                    <span className="mt-1 block text-[11px] text-[#78857f]">{new Date(item.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}</span>
+                    <span className="block truncate font-mono text-xs font-bold text-ink">
+                      {item.invoiceNumber}
+                    </span>
+                    <span className="mt-1 block text-[11px] text-ink-muted">
+                      {new Date(item.createdAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                    </span>
                   </div>
-                  <strong className={item.status === "voided" ? "text-sm text-rose-600 line-through" : "text-sm text-[#17211d]"}>Rp {Number(item.total).toLocaleString("id-ID")}</strong>
+                  <strong
+                    className={`font-mono text-sm tabular-nums ${
+                      item.status === "voided" ? "text-danger line-through" : "text-ink"
+                    }`}
+                  >
+                    Rp {Number(item.total).toLocaleString("id-ID")}
+                  </strong>
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-                  <span className="truncate text-[#68766f]">{item.outletName} · {paymentLabel(item.paymentMethod)}</span>
-                  <span className={item.status === "completed" ? "font-semibold text-[#187c59]" : "font-semibold text-rose-600"}>{item.status === "completed" ? "Selesai" : "Dibatalkan"}</span>
+                  <span className="truncate text-ink-muted">
+                    {item.outletName} · {paymentLabel(item.paymentMethod)}
+                  </span>
+                  <span
+                    className={
+                      item.status === "completed"
+                        ? "font-bold text-brand-deep"
+                        : "font-bold text-danger"
+                    }
+                  >
+                    {item.status === "completed" ? "Selesai" : "Dibatalkan"}
+                  </span>
                 </div>
                 {item.customerName && (
-                  <p className="m-0 mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-[#106348]">
+                  <p className="m-0 mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-brand-deep">
                     <UserRoundCheck className="size-3 shrink-0" /> Member: {item.customerName}
                   </p>
                 )}
@@ -321,12 +427,15 @@ export default async function TransactionsPage({
           </div>
 
           {pageRows.length > 0 && (
-            <div className="flex flex-col gap-3 border-t border-[#e5ebe8] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="m-0 text-xs text-[#78857f]">
-                Menampilkan <span className="font-semibold text-[#44534c]">{rangeStart}&ndash;{rangeEnd}</span> dari{" "}
-                <span className="font-semibold text-[#44534c]">{resultCount}</span> transaksi
+            <div className="flex flex-col gap-3 border-t border-line-subtle px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="m-0 text-xs text-ink-muted">
+                Menampilkan{" "}
+                <span className="font-bold text-ink">
+                  {rangeStart}&ndash;{rangeEnd}
+                </span>{" "}
+                dari <span className="font-bold text-ink">{resultCount}</span> transaksi
               </p>
-              <nav className="flex items-center gap-1" aria-label="Navigasi halaman">
+              <nav className="flex flex-wrap items-center gap-1" aria-label="Navigasi halaman">
                 {page > 1 ? (
                   <Link href={pageHref(page - 1)} className={pageLinkClass}>
                     Sebelumnya
@@ -338,14 +447,14 @@ export default async function TransactionsPage({
                 )}
                 {pageNumbers.map((item, index) =>
                   item === "ellipsis" ? (
-                    <span key={`ellipsis-${index}`} className="px-1 text-xs text-[#9aa69f]">
+                    <span key={`ellipsis-${index}`} className="px-1 text-xs text-ink-subtle">
                       &hellip;
                     </span>
                   ) : item === page ? (
                     <span
                       key={item}
                       aria-current="page"
-                      className="grid size-8 place-items-center rounded-lg bg-[#eaf7f0] text-xs font-bold text-[#187c59]"
+                      className="grid size-8 place-items-center rounded-lg bg-brand-soft text-xs font-bold text-brand-deep"
                     >
                       {item}
                     </span>
@@ -353,7 +462,7 @@ export default async function TransactionsPage({
                     <Link
                       key={item}
                       href={pageHref(item)}
-                      className="grid size-8 place-items-center rounded-lg text-xs font-semibold text-[#68766f] transition hover:bg-[#f3f8f5] hover:text-[#187c59]"
+                      className="grid size-8 place-items-center rounded-lg text-xs font-semibold text-ink-muted transition hover:bg-surface-hover hover:text-brand-deep"
                     >
                       {item}
                     </Link>
@@ -373,14 +482,17 @@ export default async function TransactionsPage({
           )}
 
           {pageRows.length === 0 && (
-            <div className="px-4 py-12 text-center">
-              <ReceiptText className="mx-auto size-6 text-[#9aa69f]" />
-              <p className="mt-2 text-sm font-semibold text-[#44534c]">Transaksi tidak ditemukan</p>
-              <p className="mt-1 text-xs text-[#78857f]">Ubah periode atau filter pencarian.</p>
+            <div className="p-6">
+              <EmptyState
+                icon={<ReceiptText className="size-5" />}
+                title="Transaksi tidak ditemukan"
+                description="Ubah periode atau filter pencarian untuk melihat transaksi lainnya."
+              />
             </div>
           )}
-        </div>
-      </section>
+        </SectionCard>
+      </PageContainer>
+      <AppFooter businessName={membership.businessName} />
     </AppHeader>
   );
 }

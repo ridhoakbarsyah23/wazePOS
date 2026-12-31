@@ -20,58 +20,61 @@ function formatMoney(value: number) {
 
 export function DashboardRecentActivity({ activities }: { activities: ActivityItem[] }) {
   return (
-    <Card className="flex h-full flex-col border-[#dbe5df] bg-white shadow-sm dark:border-[#2d3a33] dark:bg-[#1a231f]">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base font-bold text-[#141b18] dark:text-white">
-          <div className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-          </div>
+    <Card className="flex h-full flex-col">
+      <CardHeader className="border-b border-line-subtle pb-4">
+        <CardTitle className="flex items-center gap-2 text-sm font-extrabold sm:text-base">
+          <span className="relative flex size-2 shrink-0" aria-hidden="true">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-accent opacity-65" />
+            <span className="relative inline-flex size-2 rounded-full bg-brand-accent" />
+          </span>
           Aktivitas Terkini
         </CardTitle>
-        <CardDescription className="text-xs text-[#627069] dark:text-[#a0b0a8]">
+        <CardDescription className="text-xs">
           Transaksi terbaru berdasarkan periode dan gerai
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex-1 overflow-y-auto pr-2">
+      <CardContent className="flex-1 overflow-y-auto pt-4">
         {activities.length === 0 ? (
-          <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed border-[#dbe5df] px-5 text-center dark:border-[#34443b]">
-            <Receipt className="mb-3 size-8 text-[#9aaba2]" aria-hidden="true" />
-            <p className="text-sm font-semibold text-[#3f4d46] dark:text-[#d4ded8]">
-              Belum ada aktivitas transaksi
-            </p>
-            <p className="mt-1 text-xs text-[#7b8982] dark:text-[#94a39b]">
+          <div className="flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-line-strong bg-subtle/40 px-5 py-8 text-center">
+            <span
+              aria-hidden="true"
+              className="mb-3 grid size-10 place-items-center rounded-xl border border-brand-soft-border bg-brand-soft text-brand"
+            >
+              <Receipt className="size-5" />
+            </span>
+            <p className="m-0 text-sm font-bold text-ink">Belum ada aktivitas transaksi</p>
+            <p className="m-0 mt-1 text-xs leading-5 text-ink-muted">
               Transaksi baru akan tampil di sini setelah pembayaran selesai.
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-1.5">
             {activities.map((activity) => (
               <div
                 key={activity.id}
-                className="flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-slate-50 dark:hover:bg-[#25302a]"
+                className="flex items-start gap-3 rounded-xl p-2.5 transition-colors hover:bg-subtle"
               >
-                <div className="mt-0.5 shrink-0 rounded-full bg-sky-50 p-2 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
+                <div className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-brand-soft-border bg-brand-soft text-brand">
                   <Receipt className="size-4" aria-hidden="true" />
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-semibold text-[#141b18] dark:text-white">
+                    <p className="m-0 truncate text-xs font-bold text-ink sm:text-sm">
                       {activity.title}
                     </p>
                     {activity.amount !== undefined && (
-                      <p className="shrink-0 text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      <p className="m-0 shrink-0 font-mono text-xs font-bold tabular-nums text-brand-deep sm:text-sm">
                         {formatMoney(activity.amount)}
                       </p>
                     )}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-between">
-                    <p className="truncate text-xs text-[#627069] dark:text-[#a0b0a8]">
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <p className="m-0 truncate text-xs text-ink-muted">
                       {activity.description}
                     </p>
-                    <p className="ml-2 shrink-0 text-[10px] text-slate-400">
+                    <p className="m-0 shrink-0 text-[10px] font-medium text-ink-subtle">
                       {activity.time}
                     </p>
                   </div>

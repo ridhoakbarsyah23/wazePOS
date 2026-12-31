@@ -616,9 +616,9 @@ export function PosTerminal({
   const activeOutletName = outlets.find((outlet) => outlet.id === outletId)?.name ?? "Gerai";
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start">
-      <section className="min-w-0 overflow-hidden rounded-3xl border border-[#dfe8e3] bg-white shadow-[0_4px_20px_rgba(16,65,48,.04)]">
-        <div className="border-b border-[#edf2ee] p-4 sm:p-5">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px] xl:items-start">
+      <section className="min-w-0 overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-card)]">
+        <div className="border-b border-line-subtle p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <label htmlFor="pos-product-search" className="mb-1.5 block text-xs font-bold text-[#44534c]">
@@ -639,13 +639,13 @@ export function PosTerminal({
                   }}
                   placeholder="Nama produk atau SKU"
                   aria-label="Cari produk berdasarkan nama atau SKU"
-                  className="h-11 w-full rounded-xl border border-[#dbe5df] bg-[#f8faf9] pl-10 pr-16 text-sm text-[#17211d] outline-none transition placeholder:text-[#96a19b] focus:border-[#198760] focus:bg-white focus:ring-2 focus:ring-[#198760]/10"
+                  className="h-11 w-full rounded-xl border border-line-strong bg-subtle pl-10 pr-16 text-sm text-ink outline-none transition placeholder:text-ink-subtle focus:border-brand focus:bg-card focus:ring-4 focus:ring-brand-accent/12"
                 />
                 <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-[#dbe5df] bg-white px-1.5 py-0.5 font-mono text-[10px] text-[#6c7a73]">F2</kbd>
               </div>
             </div>
-            <div className="flex h-11 items-center gap-2 rounded-xl border border-[#dbe5df] bg-[#f8faf9] px-3.5 text-sm text-[#44534c] sm:min-w-48">
-              <Store className="size-4 text-[#198760]" />
+            <div className="flex h-11 items-center gap-2 rounded-xl border border-line bg-subtle px-3.5 text-sm text-ink-secondary sm:min-w-48">
+              <Store className="size-4 text-brand" />
               <span className="truncate font-bold">{activeOutletName}</span>
             </div>
           </div>
@@ -657,10 +657,10 @@ export function PosTerminal({
                   type="button"
                   key={category}
                   onClick={() => setCategoryFilter(category)}
-                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  className={`shrink-0 cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
                     categoryFilter === category
-                      ? "border-[#198760] bg-[#198760] text-white shadow-[0_2px_8px_rgba(25,135,96,.3)]"
-                      : "border-[#dbe5df] bg-white text-[#596861] hover:border-[#9ac3b0] hover:text-[#198760]"
+                      ? "border-[#083f30] bg-[#083f30] text-white shadow-xs dark:border-brand dark:bg-brand"
+                      : "border-line bg-card text-ink-secondary hover:border-brand/50 hover:text-brand-deep"
                   }`}
                 >
                   {category}
@@ -696,7 +696,11 @@ export function PosTerminal({
                   disabled={unavailable}
                   key={product.id}
                   onClick={(e) => addProduct(product, e)}
-                  className={`group min-h-32 rounded-2xl border border-[#e5ede8] bg-white p-3.5 text-left transition hover:border-[#7fb59e] hover:bg-[#f6faf8] hover:shadow-[0_6px_16px_rgba(16,65,48,.08)] disabled:cursor-not-allowed disabled:bg-[#f6f7f6] disabled:opacity-55 ${styles.productCard} ${isJustAdded ? styles.productCardAdded : ""}`}
+                  className={`group flex min-h-32 cursor-pointer flex-col justify-between rounded-xl border p-3.5 text-left transition-all duration-150 disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-55 ${
+                    quantityInCart > 0
+                      ? "border-brand bg-brand-soft/40 ring-1 ring-brand/25 shadow-[var(--shadow-card)]"
+                      : "border-line bg-card hover:border-brand/55 hover:bg-subtle hover:shadow-[var(--shadow-card-hover)]"
+                  } ${styles.productCard} ${isJustAdded ? styles.productCardAdded : ""}`}
                 >
                   {isJustAdded && (
                     <span
@@ -711,7 +715,7 @@ export function PosTerminal({
                   <strong className="mt-2 block min-h-10 text-sm leading-5 text-[#17211d]">{product.name}</strong>
                   <div className="mt-2 flex items-end justify-between gap-3">
                     <div>
-                      <span className="block text-sm font-black text-[#198760]">{money(product.sellingPrice)}</span>
+                      <span className="block font-mono text-sm font-bold tabular-nums text-brand-deep">{money(product.sellingPrice)}</span>
                       <span className={`mt-0.5 block text-xs ${unavailable ? "font-semibold text-rose-600" : "text-[#78857f]"}`}>
                         {allowInventory && product.trackStock ? (unavailable ? "Stok habis" : `Stok ${product.stock}`) : "Tanpa stok"}
                       </span>
@@ -759,22 +763,22 @@ export function PosTerminal({
         </footer>
       </section>
 
-      <aside className="overflow-hidden rounded-3xl border border-[#dfe8e3] bg-white shadow-[0_4px_20px_rgba(16,65,48,.04)] xl:sticky xl:top-4">
-        <div className="flex items-center justify-between border-b border-[#edf2ee] bg-gradient-to-r from-[#f7fbf9] to-white px-4 py-3.5">
+      <aside className="overflow-hidden rounded-2xl border border-line bg-card shadow-[var(--shadow-card)] xl:sticky xl:top-20">
+        <div className="flex items-center justify-between border-b border-white/10 bg-[linear-gradient(135deg,#073d2f_0%,#0f5c44_100%)] px-4 py-3.5 text-white">
           <div className="flex items-center gap-2.5">
-            <span className="relative grid size-9 place-items-center rounded-xl bg-[#198760] text-white shadow-[0_2px_10px_rgba(25,135,96,.3)]">
+            <span className="relative grid size-9 place-items-center rounded-xl border border-white/15 bg-white/12 text-[#72e5b2]">
               <ShoppingCart className="size-4" id="pos-cart-icon" />
               {cartItemCount > 0 && (
-                <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-full border-2 border-white bg-amber-400 px-1 text-[9px] font-black text-[#5b3a00]">
+                <span className="absolute -right-1 -top-1 grid min-w-4.5 place-items-center rounded-full border-2 border-[#083f30] bg-amber-400 px-1 text-[9px] font-black text-[#5b3a00]">
                   {cartItemCount}
                 </span>
               )}
             </span>
             <div>
-              <h2 className="text-base font-black text-[#17211d]">Pesanan</h2>
+              <h2 className="m-0 text-base font-extrabold text-white">Pesanan</h2>
               <p
                 key={addedFeedback?.sequence ?? 0}
-                className={`mt-0.5 text-xs text-[#78857f] ${addedFeedback ? styles.cartCountPulse : ""}`}
+                className={`m-0 mt-0.5 text-xs text-[#b9decd] ${addedFeedback ? styles.cartCountPulse : ""}`}
               >
                 {cartItemCount} item dipilih
               </p>
@@ -789,7 +793,7 @@ export function PosTerminal({
               trigger={
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold text-[#9a4b28] transition hover:bg-rose-50 hover:text-rose-700"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-300/25 bg-rose-500/15 px-2.5 py-1.5 text-xs font-bold text-rose-100 transition hover:bg-rose-500/25 hover:text-white"
                 >
                   <Trash2 className="size-3.5" /> Kosongkan
                 </button>
@@ -1118,10 +1122,10 @@ export function PosTerminal({
           </div>
         )}
 
-        <div className="border-t border-[#d9e2dd] bg-[#fbfdfc] p-4">
+        <div className="border-t border-line bg-subtle/50 p-4">
           <div className="flex items-end justify-between gap-4">
-            <span className="text-sm font-semibold text-[#6c7a73]">Total</span>
-            <strong className="text-2xl font-black tracking-[-0.5px] text-[#17211d]">{money(total)}</strong>
+            <span className="text-sm font-semibold text-ink-muted">Total</span>
+            <strong className="font-mono text-2xl font-bold tracking-[-0.02em] tabular-nums text-ink">{money(total)}</strong>
           </div>
 
           <div className="mt-4 rounded-2xl border border-[#e5ede8] bg-white p-3">
@@ -1238,7 +1242,7 @@ export function PosTerminal({
             type="button"
             disabled={isSubmitting || cart.length === 0 || Boolean(checkoutDisabledReason)}
             onClick={completeSale}
-            className="mt-3 h-13 w-full rounded-2xl bg-gradient-to-r from-[#198760] to-[#116b4c] px-4 text-sm font-black text-white shadow-[0_6px_18px_rgba(25,135,96,.35)] transition hover:shadow-[0_8px_24px_rgba(25,135,96,.45)] active:scale-[0.98] disabled:cursor-not-allowed disabled:from-[#c8d0cc] disabled:to-[#c8d0cc] disabled:shadow-none"
+            className="mt-3 h-12 w-full cursor-pointer rounded-xl bg-brand px-4 text-sm font-extrabold text-white shadow-[0_4px_14px_rgba(25,135,96,0.28)] transition hover:bg-brand-hover hover:shadow-[0_6px_18px_rgba(25,135,96,0.34)] active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-line-strong disabled:text-ink-subtle disabled:shadow-none"
           >
             {isSubmitting
               ? "Menyimpan transaksi..."
