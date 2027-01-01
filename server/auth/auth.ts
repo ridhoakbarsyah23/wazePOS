@@ -12,15 +12,17 @@ import { sendPasswordResetEmail } from "@/server/email/password-reset-email";
 /** Masa berlaku kode OTP verifikasi email (10 menit, dalam detik). */
 export const EMAIL_OTP_EXPIRES_IN_SECONDS = 600;
 
-const configuredOrigin =
-  process.env.BETTER_AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
-const googleClientId = process.env.GOOGLE_CLIENT_ID;
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+const configuredOrigin = (
+  process.env.BETTER_AUTH_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim()
+)?.replace(/\/+$/, "");
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+const authSecret = process.env.BETTER_AUTH_SECRET?.trim();
 
 export const auth = betterAuth({
   appName: "wazePOS",
   baseURL: configuredOrigin,
-  secret: process.env.BETTER_AUTH_SECRET,
+  secret: authSecret,
   trustedOrigins: Array.from(
     new Set(
       [

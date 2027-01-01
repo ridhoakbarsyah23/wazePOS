@@ -12,7 +12,9 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
     <RegisterPageShell>
       <RegisterForm
         selectedPlan={selectedPlan}
-        googleSsoEnabled={Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)}
+        googleSsoEnabled={Boolean(
+          process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),
+        )}
       />
     </RegisterPageShell>
   );
