@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -13,6 +13,7 @@ import {
   Crown,
   History,
   LayoutDashboard,
+  Loader2,
   Menu,
   Package,
   Settings,
@@ -26,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { DashboardAccountFooter } from "@/components/dashboard/dashboard-account-footer";
+import { NavigationProcessingOverlay } from "@/components/shared/navigation-processing-overlay";
 import { Button } from "@/components/ui/button";
 import { hasPlanFeature, type PlanFeature } from "@/shared/billing/plans";
 
@@ -165,6 +167,16 @@ const navItems: NavItem[] = [
   },
 ];
 
+function isPlainLeftClick(event: React.MouseEvent<HTMLAnchorElement>) {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
 function SidebarNavLinks({
   visibleNav,
   pathname,
@@ -180,7 +192,7 @@ function SidebarNavLinks({
   navigatingTo: string | null;
   activeOutletId?: string;
   activeOutletSlug?: string;
-  onNavigate: (href: string) => void;
+  onNavigate: (href: string, label?: string) => void;
   onWarm: (href: string) => void;
   onItemClick?: () => void;
 }) {
@@ -217,31 +229,47 @@ function SidebarNavLinks({
                   key={item.href}
                   href={itemHref}
                   onPointerEnter={() => onWarm(itemHref)}
-                  onClick={() => {
-                    if (!isActive) onNavigate(item.href);
+                  onFocus={() => onWarm(itemHref)}
+                  onClick={(event) => {
+                    if (!isActive && isPlainLeftClick(event)) {
+                      onNavigate(item.href, item.label);
+                    }
                     if (onItemClick) onItemClick();
                   }}
                   aria-current={isActive ? "page" : undefined}
+                  aria-busy={isPendingNav || undefined}
                   className={`group relative flex items-center justify-between rounded-xl px-2.5 py-2 text-[13px] font-bold transition-all duration-150 ${
                     isActive
                       ? "bg-white text-[#073d2f] shadow-[0_6px_18px_rgba(0,0,0,0.2)] dark:bg-[#198760] dark:text-white"
-                      : "text-[#d2ebe0] hover:bg-white/10 hover:text-white"
-                  } ${isPendingNav ? "opacity-80 ring-2 ring-[#62d6a5]/50" : ""}`}
+                      : isPendingNav
+                        ? "bg-white/16 text-white ring-1 ring-[#62d6a5]/60"
+                        : "text-[#d2ebe0] hover:bg-white/10 hover:text-white"
+                  }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span
                       className={`grid size-7 shrink-0 place-items-center rounded-lg transition-colors duration-150 ${
                         isActive
                           ? "bg-[#eaf7f0] text-[#147554] dark:bg-white/18 dark:text-white"
-                          : "bg-white/8 text-[#8ce3bc] group-hover:bg-white/14 group-hover:text-white"
+                          : isPendingNav
+                            ? "bg-[#62d6a5]/25 text-[#8ce3bc]"
+                            : "bg-white/8 text-[#8ce3bc] group-hover:bg-white/14 group-hover:text-white"
                       }`}
                     >
-                      <Icon className="size-4" />
+                      {isPendingNav ? (
+                        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+                      ) : (
+                        <Icon className="size-4" />
+                      )}
                     </span>
                     <span className="truncate">{item.label}</span>
                   </div>
 
-                  {item.badge ? (
+                  {isPendingNav ? (
+                    <span className="shrink-0 font-mono text-[9px] font-bold uppercase tracking-wider text-[#8ce3bc]">
+                      Memproses
+                    </span>
+                  ) : item.badge ? (
                     <span
                       className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
                         isActive
@@ -280,19 +308,44 @@ export function AppHeader({
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileOpenAt, setMobileOpenAt] = useState(pathname);
-  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
+  const [navigatingState, setNavigatingState] = useState<{
+    href: string;
+    label: string | null;
+    startedAtRoute: string;
+  } | null>(null);
+  const [overlayReadyFor, setOverlayReadyFor] = useState<string | null>(null);
   const warmedRoutes = useRef(new Set<string>());
+  const currentRoute = `${pathname}?${searchParams.toString()}`;
+  const isNavigating = Boolean(
+    navigatingState &&
+      navigatingState.startedAtRoute === currentRoute &&
+      pathname !== navigatingState.href &&
+      !(navigatingState.href !== "/dashboard" && pathname.startsWith(navigatingState.href)),
+  );
+  const navigatingTo = isNavigating ? navigatingState?.href ?? null : null;
+  const navigatingLabel = isNavigating ? navigatingState?.label ?? null : null;
+  const showOverlay = Boolean(navigatingTo && overlayReadyFor === navigatingTo);
 
   if (mobileOpen && mobileOpenAt !== pathname) {
     setMobileOpen(false);
   }
-  if (
-    navigatingTo &&
-    (pathname === navigatingTo ||
-      (navigatingTo !== "/dashboard" && pathname.startsWith(navigatingTo)))
-  ) {
-    setNavigatingTo(null);
-  }
+
+  useEffect(() => {
+    if (!navigatingTo) return;
+    // Tampilkan overlay hanya jika transisi >120ms agar halaman cepat langsung berpindah tanpa kedip.
+    const showTimer = window.setTimeout(() => {
+      setOverlayReadyFor(navigatingTo);
+    }, 120);
+    // Pengaman singkat bila server mengarahkan balik ke halaman yang sama.
+    const clearTimer = window.setTimeout(() => {
+      setNavigatingState(null);
+      setOverlayReadyFor(null);
+    }, 2_500);
+    return () => {
+      window.clearTimeout(showTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [navigatingTo]);
 
   const visibleNav = navItems.filter(
     (item) =>
@@ -322,13 +375,28 @@ export function AppHeader({
   const homeHref = role === "cashier" ? cashierHref : "/dashboard";
   const userInitial = (userName ?? businessName).trim().charAt(0).toUpperCase() || "W";
 
-  function handleNavigate(href: string) {
-    setNavigatingTo(href);
+  function handleNavigate(href: string, label?: string) {
+    const matchedNav = visibleNav.find(
+      (item) => href === item.href || (item.href !== "/dashboard" && href.startsWith(item.href)),
+    );
+    const resolvedLabel =
+      label ??
+      matchedNav?.label ??
+      (href.startsWith("/profile")
+        ? "Profil Akun"
+        : href.startsWith("/subscription")
+          ? "Paket"
+          : href.startsWith("/pos")
+            ? "Kasir POS"
+            : null);
+    setNavigatingState({ href, label: resolvedLabel, startedAtRoute: currentRoute });
   }
 
   function warmRoute(href: string) {
-    if (href !== "/pos" && !href.startsWith("/pos/") && !href.startsWith("/pos?")) return;
-    if (warmedRoutes.current.has(href)) return;
+    // Di mode dev (`next dev --webpack`), prefetch saat hover memicu antrean
+    // kompilasi paralel dan justru memperlambat route yang diklik.
+    if (process.env.NODE_ENV !== "production") return;
+    if (!href || warmedRoutes.current.has(href)) return;
     warmedRoutes.current.add(href);
     router.prefetch(href);
   }
@@ -339,9 +407,12 @@ export function AppHeader({
   }
 
   function changeOutlet(nextOutletId: string) {
+    const nextOutlet = outlets.find((item) => item.id === nextOutletId);
+    const targetOutletLabel = nextOutlet ? nextOutlet.name : "Semua Gerai";
     if (pathname === "/pos" || pathname.startsWith("/pos/")) {
-      const nextOutlet = outlets.find((item) => item.id === nextOutletId);
-      router.push(nextOutlet?.slug ? `/pos/${encodeURIComponent(nextOutlet.slug)}` : "/pos");
+      const targetHref = nextOutlet?.slug ? `/pos/${encodeURIComponent(nextOutlet.slug)}` : "/pos";
+      handleNavigate(targetHref, `Kasir · ${targetOutletLabel}`);
+      router.push(targetHref);
       return;
     }
 
@@ -352,7 +423,9 @@ export function AppHeader({
       params.delete("outlet");
     }
     const query = params.toString();
-    router.push(query ? `${pathname}?${query}` : pathname);
+    const targetHref = query ? `${pathname}?${query}` : pathname;
+    handleNavigate(targetHref, targetOutletLabel);
+    router.push(targetHref);
   }
 
   const roleLabel = {
@@ -379,6 +452,13 @@ export function AppHeader({
           <div className="h-full w-full animate-nav-progress bg-linear-to-r from-[#62d6a5] via-[#23a473] to-[#147554] shadow-[0_0_10px_rgba(35,164,115,0.8)]" />
         </div>
       )}
+
+      {/* Animated "Sedang memproses Data" Overlay saat pindah halaman */}
+      <NavigationProcessingOverlay
+        visible={showOverlay}
+        targetLabel={navigatingLabel}
+        withSidebarOffset
+      />
 
       {/* 1. DESKTOP SIGNATURE DARK-EMERALD SIDEBAR RAIL (>= 1024px) */}
       <aside className="z-40 hidden border-r border-white/10 bg-[radial-gradient(260px_200px_at_0%_0%,rgba(98,214,165,0.18),transparent_72%),linear-gradient(180deg,var(--rail-bg)_0%,var(--rail-bg-deep)_100%)] text-[var(--rail-ink)] lg:fixed lg:inset-y-0 lg:flex lg:w-[264px] lg:flex-col">
@@ -677,7 +757,12 @@ export function AppHeader({
 
             {!isOnPos && (
               <Button asChild size="sm" className="h-8.5 rounded-xl px-3.5 text-xs">
-                <Link href={cashierHref}>
+                <Link
+                  href={cashierHref}
+                  onClick={(event) => {
+                    if (isPlainLeftClick(event)) handleNavigate("/pos", "Kasir POS");
+                  }}
+                >
                   <ShoppingCart className="size-3.5" aria-hidden="true" />
                   <span>Buka Kasir</span>
                 </Link>
@@ -686,6 +771,11 @@ export function AppHeader({
 
             <Link
               href="/profile"
+              onClick={(event) => {
+                if (!pathname.startsWith("/profile") && isPlainLeftClick(event)) {
+                  handleNavigate("/profile", "Profil Akun");
+                }
+              }}
               className="inline-flex items-center gap-2 rounded-full border border-line bg-subtle py-1 pl-1 pr-3 text-xs font-bold text-ink transition hover:border-brand/50 hover:bg-brand-soft/60"
               title="Buka profil akun"
             >

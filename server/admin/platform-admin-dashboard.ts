@@ -574,6 +574,23 @@ export async function getPlatformAdminOverviewData() {
   };
 }
 
+async function getDirectorySubscriptionAlerts(now: Date) {
+  const nowParam = now.toISOString();
+  const [row] = await db
+    .select({
+      expiredSubscriptions: sql<number>`count(*) filter (where ${subscription.status} = 'active' and ${subscription.currentPeriodEnd} <= ${nowParam})::int`,
+      pastDue: sql<number>`count(*) filter (where ${subscription.status} = 'past_due')::int`,
+      cancelled: sql<number>`count(*) filter (where ${subscription.status} = 'cancelled')::int`,
+    })
+    .from(subscription);
+
+  return {
+    expiredSubscriptions: Number(row?.expiredSubscriptions ?? 0),
+    pastDue: Number(row?.pastDue ?? 0),
+    cancelled: Number(row?.cancelled ?? 0),
+  };
+}
+
 export async function getPlatformAdminDirectoryData(
   input: PlatformAdminDirectoryInput & { page?: SearchParam },
 ) {
@@ -581,24 +598,20 @@ export async function getPlatformAdminDirectoryData(
   const now = new Date();
   const filters = normalizePlatformAdminDirectoryFilters(input);
   const requestedPage = normalizePageNumber(getFirstSearchParam(input.page));
-  const [{ businesses, directory }, stats] = await Promise.all([
+  const [{ businesses, directory }, alerts] = await Promise.all([
     getPlatformAdminDirectoryRows(filters, {
       page: requestedPage,
       pageSize: PLATFORM_ADMIN_PAGE_SIZE,
       now,
     }),
-    getPlatformAdminStats(now),
+    getDirectorySubscriptionAlerts(now),
   ]);
 
   return {
     filters,
     businesses,
     directory,
-    overview: {
-      expiredSubscriptions: stats.overview.expiredSubscriptions,
-      pastDue: stats.overview.pastDue,
-      cancelled: stats.overview.cancelled,
-    },
+    overview: alerts,
   };
 }
 
