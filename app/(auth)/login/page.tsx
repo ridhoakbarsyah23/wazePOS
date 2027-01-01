@@ -26,7 +26,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         }
       >
         <LoginForm
-          googleSsoEnabled={Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)}
+          googleSsoEnabled={Boolean(
+            process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim(),
+          )}
           selectedPlan={selectedPlan}
         />
       </Suspense>
