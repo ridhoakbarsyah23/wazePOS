@@ -14,6 +14,7 @@ import {
   mapMidtransStatus,
 } from "@/server/billing/midtrans";
 import { applyMidtransSettlement } from "@/server/billing/midtrans-settlement";
+import { insertPendingSubscriptionPayment } from "@/server/billing/order-number";
 import { plans } from "@/shared/billing/plans";
 import { createBankTransferOrderSchema } from "@/shared/validation/subscription";
 
@@ -209,20 +210,18 @@ export async function POST(request: Request) {
 
   const selectedPlan = parsed.data.plan;
   const amount = plans[selectedPlan].annualPrice;
-  const orderId = `WZP-MT-${Date.now()}-${randomUUID().slice(0, 8)}`;
   const paymentId = randomUUID();
 
+  let orderId: string;
   try {
-    await db.insert(subscriptionPayment).values({
+    ({ orderId } = await insertPendingSubscriptionPayment({
       id: paymentId,
       businessId: membership.businessId,
       subscriptionId: currentSubscription.id,
       plan: selectedPlan,
       amount,
       provider: "midtrans",
-      providerOrderId: orderId,
-      status: "pending",
-    });
+    }));
   } catch (error) {
     if ((error as { code?: string }).code === "23505") {
       return NextResponse.json(

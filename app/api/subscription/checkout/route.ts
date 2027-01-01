@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { subscriptionPayment } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { insertPendingSubscriptionPayment } from "@/server/billing/order-number";
 import { getBankTransferDestination, isBankTransferConfigured } from "@/shared/billing/bank-transfer";
 import { plans } from "@/shared/billing/plans";
 import { createBankTransferOrderSchema } from "@/shared/validation/subscription";
@@ -86,21 +87,19 @@ export async function POST(request: Request) {
   const existingPayment = await getPendingPayment(currentSubscription.id);
   if (existingPayment) return pendingPaymentResponse(existingPayment, selectedPlan);
 
-  const orderId = `WZP-${Date.now()}-${randomUUID().slice(0, 8)}`;
   const paymentId = randomUUID();
   const destination = getBankTransferDestination();
 
+  let orderId: string;
   try {
-    await db.insert(subscriptionPayment).values({
+    ({ orderId } = await insertPendingSubscriptionPayment({
       id: paymentId,
       businessId: membership.businessId,
       subscriptionId: currentSubscription.id,
       plan: selectedPlan,
       amount,
       provider: "bank_transfer",
-      providerOrderId: orderId,
-      status: "pending",
-    });
+    }));
   } catch (error) {
     if ((error as { code?: string }).code === "23505") {
       const concurrentPayment = await getPendingPayment(currentSubscription.id);
