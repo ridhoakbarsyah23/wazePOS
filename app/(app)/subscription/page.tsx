@@ -201,8 +201,10 @@ export default async function SubscriptionPage({
             >
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
               {pendingPayment.provider === "midtrans"
-                ? `Pesanan Midtrans ${pendingPayment.orderId} masih menunggu penyelesaian. Selesaikan pembayaran atau cek status di bawah.`
-                : `Pesanan ${pendingPayment.orderId} menunggu verifikasi admin. Lengkapi bukti transfer di bawah bila belum diunggah.`}
+                ? `Pesanan Midtrans ${pendingPayment.orderId} masih menunggu penyelesaian. Selesaikan pembayaran, cek status, atau batalkan pesanan di bawah.`
+                : pendingPayment.proofUploaded
+                  ? `Bukti transfer pesanan ${pendingPayment.orderId} telah diterima dan sedang menunggu verifikasi admin.`
+                  : `Pesanan transfer ${pendingPayment.orderId} belum dilengkapi bukti transfer. Unggah bukti transfer di bawah atau batalkan pesanan jika ingin mengganti paket.`}
             </div>
           )}
 
@@ -276,6 +278,11 @@ export default async function SubscriptionPage({
                         {payment.verificationNote}
                       </span>
                     )}
+                    {payment.status === "expired" && payment.verificationNote && (
+                      <span className="mt-1 block max-w-[220px] whitespace-normal font-sans text-ink-muted">
+                        {payment.verificationNote}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="font-bold text-ink">{plans[payment.plan].name}</TableCell>
                   <TableCell className="text-ink-muted">
@@ -296,7 +303,14 @@ export default async function SubscriptionPage({
                     >
                       {payment.provider === "midtrans" && payment.status === "pending"
                         ? "Menunggu pembayaran"
-                        : paymentStatusLabels[payment.status]}
+                        : payment.provider !== "midtrans" &&
+                            payment.status === "pending" &&
+                            !payment.proofUploaded
+                          ? "Menunggu bukti transfer"
+                          : payment.status === "expired" &&
+                              payment.verificationNote?.startsWith("Dibatalkan")
+                            ? "Dibatalkan"
+                            : paymentStatusLabels[payment.status]}
                     </Badge>
                   </TableCell>
                 </TableRow>

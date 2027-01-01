@@ -12,13 +12,16 @@ import {
   LoaderCircle,
   RefreshCw,
   UploadCloud,
+  XCircle,
   Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SenderBankCombobox } from "@/components/subscription/sender-bank-combobox";
 import type { BankTransferDestination } from "@/shared/billing/bank-transfer";
 import { planIds, plans, type PlanId } from "@/shared/billing/plans";
 
@@ -84,6 +87,12 @@ type MidtransSyncResponse = {
   message?: string;
 };
 
+type CancelPaymentResponse = {
+  cancelled?: boolean;
+  alreadyPaid?: boolean;
+  message?: string;
+};
+
 function formatRupiah(value: number) {
   return `Rp ${value.toLocaleString("id-ID")}`;
 }
@@ -119,6 +128,7 @@ export function SubscriptionPlanManager({
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [midtransPending, setMidtransPending] = useState(false);
   const [syncPending, setSyncPending] = useState(false);
+  const [cancelPending, setCancelPending] = useState(false);
   const isPaidActive = subscriptionStatus === "active";
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
     paymentReturnStatus === "error" && !isPaidActive
@@ -134,6 +144,7 @@ export function SubscriptionPlanManager({
   const [senderAccountName, setSenderAccountName] = useState(initialPending?.senderAccountName ?? "");
   const [uploadPending, setUploadPending] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedOrderId, setCopiedOrderId] = useState(false);
 
   async function syncMidtransStatus(orderId?: string) {
     if (!midtransConfigured || syncPending) return;
@@ -419,11 +430,78 @@ export function SubscriptionPlanManager({
     }
   }
 
-  const showProofPanel =
-    pendingOrder && pendingOrder.provider === "bank_transfer" && pendingOrder.plan === activePlan;
+  async function copyOrderId(orderId: string) {
+    try {
+      await navigator.clipboard.writeText(orderId);
+      setCopiedOrderId(true);
+      window.setTimeout(() => setCopiedOrderId(false), 2000);
+    } catch {
+      setMessage({ type: "error", text: "Nomor order tidak dapat disalin otomatis." });
+    }
+  }
+
+  async function cancelPendingOrder() {
+    if (!pendingOrder || cancelPending) return;
+    setCancelPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/subscription/payments/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentId: pendingOrder.paymentId }),
+      });
+      const payload = (await response.json()) as CancelPaymentResponse;
+
+      if (payload.alreadyPaid) {
+        setPendingOrder(null);
+        setProofPreview(null);
+        setSenderBank("");
+        setSenderAccountName("");
+        setMessage({
+          type: "success",
+          text:
+            payload.message ??
+            "Pembayaran ini sudah berhasil di Midtrans dan paket langganan Anda kini aktif.",
+        });
+        router.refresh();
+        return;
+      }
+
+      if (!response.ok || !payload.cancelled) {
+        setMessage({
+          type: "error",
+          text: payload.message ?? "Pesanan pembayaran belum berhasil dibatalkan.",
+        });
+        return;
+      }
+
+      setPendingOrder(null);
+      setProofPreview(null);
+      setSenderBank("");
+      setSenderAccountName("");
+      setMessage({
+        type: "success",
+        text:
+          payload.message ??
+          "Pesanan pembayaran berhasil dibatalkan. Anda kini dapat memilih paket atau metode pembayaran lain.",
+      });
+      router.refresh();
+    } catch {
+      setMessage({ type: "error", text: "Tidak dapat terhubung ke server." });
+    } finally {
+      setCancelPending(false);
+    }
+  }
+
+  const showProofPanel = pendingOrder && pendingOrder.provider === "bank_transfer";
   const showMidtransPendingPanel =
     pendingOrder && pendingOrder.provider === "midtrans" && midtransConfigured;
-  const busy = Boolean(pendingPlan) || checkoutPending || midtransPending || syncPending;
+  const busy =
+    Boolean(pendingPlan) ||
+    checkoutPending ||
+    midtransPending ||
+    syncPending ||
+    cancelPending;
 
   return (
     <div>
@@ -580,6 +658,25 @@ export function SubscriptionPlanManager({
               {midtransPending ? <LoaderCircle className="animate-spin" /> : <ExternalLink />}
               Buat sesi pembayaran baru
             </Button>
+            <ConfirmationDialog
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  className="border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                >
+                  {cancelPending ? <LoaderCircle className="animate-spin" /> : <XCircle />}
+                  {cancelPending ? "Membatalkan..." : "Batalkan pesanan"}
+                </Button>
+              }
+              title="Batalkan sesi pembayaran Midtrans?"
+              description={`Pesanan ${pendingOrder.orderId} untuk ${plans[pendingOrder.plan].name} (${formatRupiah(pendingOrder.amount)}) akan dibatalkan bila belum dibayar. Setelah itu Anda dapat memilih paket atau metode pembayaran lain.`}
+              confirmLabel="Ya, batalkan pesanan"
+              disabled={busy}
+              onConfirm={() => void cancelPendingOrder()}
+            />
           </CardContent>
         </Card>
       )}
@@ -587,7 +684,10 @@ export function SubscriptionPlanManager({
       {showProofPanel && !isPaidActive && (
         <Card className="mt-5">
           <CardHeader>
-            <CardTitle className="text-base">Pembayaran via transfer bank</CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-base">Pembayaran via transfer bank</CardTitle>
+              <Badge variant="secondary">{plans[pendingOrder.plan].name}</Badge>
+            </div>
             <CardDescription>
               Transfer tepat {formatRupiah(pendingOrder.amount)} ke rekening resmi, lalu unggah
               bukti agar admin dapat memverifikasi dan mengaktifkan paket.
@@ -602,7 +702,7 @@ export function SubscriptionPlanManager({
                 {destination.bank} {destination.accountNumber}
               </p>
               <p className="m-0 mt-1 text-sm text-[#42534c]">a.n. {destination.accountName}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -611,7 +711,16 @@ export function SubscriptionPlanManager({
                 >
                   <Copy /> {copied ? "Tersalin" : "Salin nomor rekening"}
                 </Button>
-                <Badge variant="secondary">Order {pendingOrder.orderId}</Badge>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void copyOrderId(pendingOrder.orderId)}
+                  title="Salin nomor order untuk dicantumkan di berita transfer"
+                >
+                  <Copy />
+                  {copiedOrderId ? "Order tersalin" : `Order ${pendingOrder.orderId}`}
+                </Button>
                 {pendingOrder.proofUploaded && <Badge>Bukti diterima</Badge>}
               </div>
             </div>
@@ -619,12 +728,11 @@ export function SubscriptionPlanManager({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="sender-bank">Bank pengirim</Label>
-                <Input
+                <SenderBankCombobox
                   id="sender-bank"
                   value={senderBank}
-                  maxLength={60}
-                  placeholder="Contoh: BCA"
-                  onChange={(event) => setSenderBank(event.target.value)}
+                  onChange={setSenderBank}
+                  disabled={uploadPending || busy}
                 />
               </div>
               <div className="space-y-2">
@@ -633,6 +741,7 @@ export function SubscriptionPlanManager({
                   id="sender-account-name"
                   value={senderAccountName}
                   maxLength={120}
+                  disabled={uploadPending || busy}
                   placeholder="Contoh: Nama Usaha Anda"
                   onChange={(event) => setSenderAccountName(event.target.value)}
                 />
@@ -674,18 +783,48 @@ export function SubscriptionPlanManager({
               )}
             </div>
 
-            <Button
-              className="w-full sm:w-auto"
-              disabled={uploadPending}
-              onClick={() => void uploadProof()}
-            >
-              {uploadPending ? <LoaderCircle className="animate-spin" /> : <UploadCloud />}
-              {uploadPending
-                ? "Mengunggah bukti..."
-                : pendingOrder.proofUploaded
-                ? "Perbarui bukti transfer"
-                : "Unggah bukti transfer"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                className="w-full sm:w-auto"
+                disabled={uploadPending || busy}
+                onClick={() => void uploadProof()}
+              >
+                {uploadPending ? <LoaderCircle className="animate-spin" /> : <UploadCloud />}
+                {uploadPending
+                  ? "Mengunggah bukti..."
+                  : pendingOrder.proofUploaded
+                  ? "Perbarui bukti transfer"
+                  : "Unggah bukti transfer"}
+              </Button>
+
+              {!pendingOrder.proofUploaded && (
+                <ConfirmationDialog
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800 sm:w-auto"
+                      disabled={uploadPending || busy}
+                    >
+                      {cancelPending ? <LoaderCircle className="animate-spin" /> : <XCircle />}
+                      {cancelPending ? "Membatalkan..." : "Batalkan pesanan"}
+                    </Button>
+                  }
+                  title="Batalkan pesanan transfer bank?"
+                  description={`Pesanan ${pendingOrder.orderId} untuk ${plans[pendingOrder.plan].name} (${formatRupiah(pendingOrder.amount)}) akan dibatalkan. Setelah dibatalkan, Anda dapat memilih paket atau metode pembayaran lain.`}
+                  confirmLabel="Ya, batalkan pesanan"
+                  disabled={uploadPending || busy}
+                  onConfirm={() => void cancelPendingOrder()}
+                />
+              )}
+            </div>
+
+            {pendingOrder.proofUploaded && (
+              <p className="m-0 text-xs text-[#627069]">
+                Bukti transfer sudah dikirim dan sedang menunggu verifikasi admin, sehingga pesanan
+                tidak dapat dibatalkan sendiri. Hubungi admin bila ada kesalahan nominal atau paket.
+              </p>
+            )}
           </CardContent>
         </Card>
       )}

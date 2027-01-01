@@ -9,6 +9,16 @@ export const createBankTransferOrderSchema = z.object({
   plan: z.enum(planIds, { error: "Pilih paket wazePOS yang tersedia." }),
 });
 
+export const cancelSubscriptionPaymentSchema = z.object({
+  paymentId: z
+    .string({ error: "ID pembayaran wajib diisi." })
+    .trim()
+    .min(1, { error: "ID pembayaran tidak valid." })
+    .max(120, { error: "ID pembayaran tidak valid." }),
+});
+
+export type CancelSubscriptionPaymentInput = z.infer<typeof cancelSubscriptionPaymentSchema>;
+
 export const uploadTransferProofSchema = z.object({
   paymentId: z.string().min(1, { error: "ID pembayaran tidak valid." }).max(120),
   senderBank: z
