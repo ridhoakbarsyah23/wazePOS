@@ -38,6 +38,7 @@ export default function Home() {
           tumbuh: getPlanWhatsAppUrl("tumbuh"),
           bisnis: getPlanWhatsAppUrl("bisnis"),
         }}
+        instagramUrl={siteConfig.instagramUrl}
       />
     </>
   );

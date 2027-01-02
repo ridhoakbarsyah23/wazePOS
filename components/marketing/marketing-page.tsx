@@ -27,6 +27,7 @@ type MarketingPageProps = {
   whatsappTrialUrl: string;
   whatsappPricingUrl?: string;
   whatsappPricingUrls?: Record<PlanId, string>;
+  instagramUrl?: string;
 };
 
 type IconName =
@@ -40,6 +41,7 @@ type IconName =
   | "coffee"
   | "customer"
   | "dashboard"
+  | "instagram"
   | "laundry"
   | "menu"
   | "people"
@@ -106,6 +108,13 @@ const iconPaths: Record<IconName, React.ReactNode> = {
       <rect x="14" y="3" width="7" height="7" rx="1" />
       <rect x="3" y="14" width="7" height="7" rx="1" />
       <rect x="14" y="14" width="7" height="7" rx="1" />
+    </>
+  ),
+  instagram: (
+    <>
+      <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37Z" />
+      <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
     </>
   ),
   laundry: (
@@ -655,6 +664,7 @@ export function MarketingPage({
   whatsappTrialUrl,
   whatsappPricingUrl,
   whatsappPricingUrls,
+  instagramUrl = "https://www.instagram.com/wazepos/",
 }: MarketingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroScreen, setHeroScreen] = useState<"Kasir" | "Dasbor">("Kasir");
@@ -1816,7 +1826,7 @@ export function MarketingPage({
               </span>
               <span className="text-xs text-[#64756d]">Kasir web untuk UMKM</span>
             </div>
-            <nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#3c4d46]">
+            <nav aria-label="Navigasi footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-semibold text-[#3c4d46]">
               <a href="#fitur" className="transition-colors hover:text-[#147554]">
                 Fitur
               </a>
@@ -1835,11 +1845,24 @@ export function MarketingPage({
               <TrackedLink
                 href={whatsappGeneralUrl}
                 event="click_whatsapp"
-                className="transition-colors hover:text-[#147554]"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#147554]"
                 external
               >
-                WhatsApp
+                <Icon name="whatsapp" size={14} />
+                <span>WhatsApp</span>
               </TrackedLink>
+              {instagramUrl && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer me"
+                  aria-label="Instagram resmi wazePOS (@wazepos)"
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-[#147554]"
+                >
+                  <Icon name="instagram" size={14} />
+                  <span>Instagram</span>
+                </a>
+              )}
             </nav>
           </div>
           <div className="mt-5 flex flex-col justify-between gap-1 border-t border-[#e8edea] pt-4 text-xs text-[#7a8981] sm:flex-row sm:items-center">
