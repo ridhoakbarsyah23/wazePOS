@@ -7,8 +7,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
   openGraph: {
-    title: "wazePOS — Kelola Kasir dan Operasional Bisnis dengan Mudah",
-    description: "Satu aplikasi praktis untuk mengelola transaksi, stok, pelanggan, dan laporan bisnis Anda.",
+    title: "wazePOS — Aplikasi Kasir (POS) Berbasis Web untuk UMKM Indonesia",
+    description:
+      "wazePOS (wazepos.com) adalah aplikasi kasir berbasis web untuk UMKM: transaksi cepat, stok otomatis, arus kas, pelanggan, struk thermal 58/80mm & WhatsApp, serta laporan harian.",
     type: "website",
     locale: "id_ID",
     siteName: "wazePOS",

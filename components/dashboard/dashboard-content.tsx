@@ -49,6 +49,7 @@ export async function DashboardContent({
   return (
     <PageContainer className="dash-warung space-y-6">
       <DashboardOnboardingChecklist
+        businessId={membership.businessId}
         hasCategories={hasCategories}
         hasProducts={hasProducts}
         hasSales={hasSales}

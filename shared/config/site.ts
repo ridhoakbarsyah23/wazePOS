@@ -1,11 +1,27 @@
 import { plans, type PlanId } from "@/shared/billing/plans";
 
+function parseSocialUrls(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => {
+      try {
+        const parsed = new URL(entry);
+        return parsed.protocol === "https:";
+      } catch {
+        return false;
+      }
+    });
+}
+
 export const siteConfig = {
   name: "wazePOS",
   tagline: "Jual. Pantau. Tumbuh.",
   trialUrl: process.env.NEXT_PUBLIC_TRIAL_URL?.trim() || "/register",
   whatsappNumber: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER?.replace(/\D/g, "") || "6281390277240",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000",
+  socialUrls: parseSocialUrls(process.env.NEXT_PUBLIC_SOCIAL_URLS),
 };
 
 export type WhatsAppContext = "general" | "trial" | "pricing";

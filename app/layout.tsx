@@ -36,21 +36,25 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
-  title: "wazePOS — Aplikasi Kasir untuk Bisnis dan UMKM",
+  title: "wazePOS — Aplikasi Kasir (POS) Berbasis Web untuk UMKM Indonesia",
   description:
-    "Kelola transaksi, stok, produk, pelanggan, dan laporan bisnis secara lebih praktis bersama wazePOS. Mulai uji coba gratis sekarang.",
+    "wazePOS (wazepos.com) adalah aplikasi kasir berbasis web untuk UMKM Indonesia: kelola transaksi kasir, stok barang, arus kas, pelanggan, struk thermal 58/80mm & WhatsApp, hingga laporan multi-gerai. Uji coba gratis 14 hari.",
   keywords: [
+    "wazePOS",
+    "wazepos.com",
     "aplikasi kasir",
+    "aplikasi kasir web",
     "aplikasi kasir UMKM",
-    "aplikasi POS",
+    "aplikasi POS Indonesia",
     "software kasir",
     "aplikasi toko",
     "aplikasi kasir restoran",
     "aplikasi kasir coffee shop",
   ],
   openGraph: {
-    title: "wazePOS — Kelola Kasir dan Operasional Bisnis dengan Mudah",
-    description: "Satu aplikasi praktis untuk mengelola transaksi, stok, pelanggan, dan laporan bisnis Anda.",
+    title: "wazePOS — Aplikasi Kasir (POS) Berbasis Web untuk UMKM Indonesia",
+    description:
+      "wazePOS (wazepos.com) menyatukan transaksi kasir, stok barang, arus kas, pelanggan, struk thermal 58/80mm & WhatsApp, dan laporan bisnis dalam satu aplikasi web.",
     type: "website",
     locale: "id_ID",
     siteName: "wazePOS",
