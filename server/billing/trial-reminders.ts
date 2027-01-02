@@ -6,7 +6,10 @@ import { business, businessMember, subscription, user } from "@/db/schema";
 import {
   getUpgradeUrl,
   sendTrialEndingEmail,
+  type TrialReminderStageKey,
 } from "@/server/email/trial-ending-email";
+
+const DAY_MS = 86_400_000;
 
 export type TrialReminderRecipient = {
   businessId: string;
@@ -14,17 +17,20 @@ export type TrialReminderRecipient = {
   trialEndsAt: Date;
   ownerEmail: string;
   ownerName: string | null;
+  stage: TrialReminderStageKey;
 };
 
 export type TrialReminderFailure = {
   businessId: string;
   trialEndsAt: string;
+  stage: TrialReminderStageKey;
   reason: string;
 };
 
 export type TrialReminderSentMessage = {
   businessId: string;
   trialEndsAt: string;
+  stage: TrialReminderStageKey;
   messageId: string | null;
 };
 
@@ -36,12 +42,22 @@ export type TrialReminderResult = {
   failures: TrialReminderFailure[];
 };
 
-function dueConditions(now: Date) {
+function dueConditionsForStage(stage: TrialReminderStageKey, now: Date) {
+  if (stage === "3d") {
+    return and(
+      eq(subscription.status, "trialing"),
+      isNull(subscription.trialReminder3dSentAt),
+      isNull(subscription.trialReminder1dSentAt),
+      gt(subscription.trialEndsAt, new Date(now.getTime() + DAY_MS)),
+      lte(subscription.trialEndsAt, new Date(now.getTime() + 3 * DAY_MS)),
+    );
+  }
+
   return and(
     eq(subscription.status, "trialing"),
-    isNull(subscription.trialReminderSentAt),
+    isNull(subscription.trialReminder1dSentAt),
     gt(subscription.trialEndsAt, now),
-    lte(subscription.trialEndsAt, new Date(now.getTime() + 86_400_000)),
+    lte(subscription.trialEndsAt, new Date(now.getTime() + DAY_MS)),
   );
 }
 
@@ -54,11 +70,10 @@ function classifyReminderError(error: unknown) {
   return "EMAIL_SEND_FAILED";
 }
 
-/**
- * Cari langganan trial yang memenuhi syarat pengingat (belum dikirim, status
- * trialing, belum berakhir, tersisa maksimal 24 jam) beserta email owner bisnisnya.
- */
-export async function findTrialRemindersDue(now = new Date()): Promise<TrialReminderRecipient[]> {
+async function findStageRecipients(
+  stage: TrialReminderStageKey,
+  now: Date,
+): Promise<TrialReminderRecipient[]> {
   const rows = await db
     .select({
       businessId: business.id,
@@ -74,7 +89,7 @@ export async function findTrialRemindersDue(now = new Date()): Promise<TrialRemi
       and(eq(businessMember.businessId, business.id), eq(businessMember.role, "owner")),
     )
     .innerJoin(user, eq(user.id, businessMember.userId))
-    .where(dueConditions(now));
+    .where(dueConditionsForStage(stage, now));
 
   return rows.map((row) => ({
     businessId: row.businessId,
@@ -82,12 +97,25 @@ export async function findTrialRemindersDue(now = new Date()): Promise<TrialRemi
     trialEndsAt: row.trialEndsAt,
     ownerEmail: row.ownerEmail,
     ownerName: row.ownerName,
+    stage,
   }));
 }
 
 /**
- * Kirim pengingat untuk semua penerima yang jatuh tempo, tandai
- * `trial_reminder_sent_at` per langganan, dan ringkas hasilnya.
+ * Cari langganan trial yang jatuh tempo pengingat H-3 (> 1 hari dan <= 3 hari)
+ * atau H-1 (<= 24 jam) beserta email owner bisnisnya.
+ */
+export async function findTrialRemindersDue(now = new Date()): Promise<TrialReminderRecipient[]> {
+  const [due3d, due1d] = await Promise.all([
+    findStageRecipients("3d", now),
+    findStageRecipients("1d", now),
+  ]);
+  return [...due3d, ...due1d];
+}
+
+/**
+ * Kirim pengingat H-3 dan H-1 untuk semua penerima yang jatuh tempo, tandai
+ * kolom pengingat yang sesuai secara atomik, dan ringkas hasilnya.
  */
 export async function sendTrialReminders(
   options: { now?: Date } = {},
@@ -103,15 +131,20 @@ export async function sendTrialReminders(
   for (const recipient of recipients) {
     try {
       const delivered = await db.transaction(async (tx) => {
+        const updatePayload =
+          recipient.stage === "3d"
+            ? { trialReminder3dSentAt: sentAt, updatedAt: sentAt }
+            : { trialReminder1dSentAt: sentAt, trialReminderSentAt: sentAt, updatedAt: sentAt };
+
         // Update mengunci baris hingga transaksi selesai; kegagalan otomatis rollback.
         const claimed = await tx
           .update(subscription)
-          .set({ trialReminderSentAt: sentAt, updatedAt: sentAt })
+          .set(updatePayload)
           .where(
             and(
               eq(subscription.businessId, recipient.businessId),
               eq(subscription.trialEndsAt, recipient.trialEndsAt),
-              dueConditions(sentAt),
+              dueConditionsForStage(recipient.stage, sentAt),
             ),
           )
           .returning({ id: subscription.id });
@@ -123,8 +156,9 @@ export async function sendTrialReminders(
           recipientName: recipient.ownerName,
           businessName: recipient.businessName,
           trialEndsAt: recipient.trialEndsAt,
+          reminderStage: recipient.stage,
           upgradeUrl: getUpgradeUrl(),
-          idempotencyKey: `trial-ending/${claimed[0].id}/${recipient.trialEndsAt.toISOString()}`,
+          idempotencyKey: `trial-ending/${recipient.stage}/${claimed[0].id}/${recipient.trialEndsAt.toISOString()}`,
         });
         return { sent: true, messageId: email.messageId };
       });
@@ -133,6 +167,7 @@ export async function sendTrialReminders(
         messages.push({
           businessId: recipient.businessId,
           trialEndsAt: recipient.trialEndsAt.toISOString(),
+          stage: recipient.stage,
           messageId: delivered.messageId,
         });
       } else {
@@ -143,6 +178,7 @@ export async function sendTrialReminders(
       failures.push({
         businessId: recipient.businessId,
         trialEndsAt: recipient.trialEndsAt.toISOString(),
+        stage: recipient.stage,
         reason: classifyReminderError(error),
       });
     }

@@ -74,6 +74,27 @@ describe("pengiriman email pengingat trial", () => {
     expect(firstResult).toEqual({ messageId: null });
   });
 
+  it("menggunakan subjek pengingat H-3 ketika reminderStage adalah 3d", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ id: "email-3d" }), { status: 200 }),
+    );
+    await sendTrialEndingEmail(
+      {
+        recipient: "owner@example.com",
+        businessName: "Toko Makmur",
+        trialEndsAt: new Date("2026-10-01T01:00:00.000Z"),
+        reminderStage: "3d",
+        upgradeUrl: "https://pos.example.com/subscription",
+        idempotencyKey: "trial-ending/3d/sub-1/2026-10-01T01:00:00.000Z",
+      },
+      { config, fetcher, now: NOW },
+    );
+
+    const body = String(fetcher.mock.calls[0]?.[1]?.body);
+    expect(body).toContain("tersisa 3 hari lagi");
+    expect(body).toContain("tetap dapat dilihat");
+  });
+
   it("mengirim email via Resend dengan penerima, subjek, dan CTA yang benar", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ id: "email-id" }), { status: 200 }),
