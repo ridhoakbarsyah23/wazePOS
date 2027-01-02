@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Boxes,
+  FileSpreadsheet,
   Filter,
   Package,
   Pencil,
@@ -34,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ProductImportPanel } from "@/components/catalog/product-import-panel";
 import { PRODUCTS_PAGE_SIZE, getPageNumbers } from "@/shared/pagination";
 
 export type Product = {
@@ -68,21 +70,27 @@ export function ProductManager({
   outlets,
   allowInventory = true,
   initialCreateOpen = false,
+  initialImportOpen = false,
 }: {
   products: Product[];
   categories: Category[];
   outlets: Outlet[];
   allowInventory?: boolean;
   initialCreateOpen?: boolean;
+  initialImportOpen?: boolean;
 }) {
   const [items, setItems] = useState<Product[]>(products);
+  const [categoryList, setCategoryList] = useState<Category[]>(categories);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const hasCategories = categories.length > 0;
-  const [isCreating, setIsCreating] = useState(initialCreateOpen && hasCategories);
+  const hasCategories = categoryList.length > 0;
+  const [isImporting, setIsImporting] = useState(initialImportOpen);
+  const [isCreating, setIsCreating] = useState(
+    !initialImportOpen && initialCreateOpen && hasCategories,
+  );
   const [editingItem, setEditingItem] = useState<Product | null>(null);
 
   const [newProduct, setNewProduct] = useState({
@@ -95,9 +103,9 @@ export function ProductManager({
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>();
-    categories.forEach((c) => map.set(c.id, c.name));
+    categoryList.forEach((c) => map.set(c.id, c.name));
     return map;
-  }, [categories]);
+  }, [categoryList]);
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
@@ -300,29 +308,82 @@ export function ProductManager({
           </div>
         )}
 
-        <Button
-          onClick={() => {
-            if (!hasCategories) return;
-            setIsCreating(!isCreating);
-            setEditingItem(null);
-          }}
-          variant={isCreating ? "outline" : "default"}
-          size="sm"
-          disabled={!hasCategories}
-        >
-          {isCreating ? (
-            <>
-              <X className="size-4" /> Tutup Form
-            </>
-          ) : (
-            <>
-              <Plus className="size-4" /> Tambah Produk
-            </>
-          )}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            onClick={() => {
+              setIsImporting((prev) => !prev);
+              setIsCreating(false);
+              setEditingItem(null);
+            }}
+            variant="outline"
+            size="sm"
+          >
+            {isImporting ? (
+              <>
+                <X className="size-4" /> Tutup Import
+              </>
+            ) : (
+              <>
+                <FileSpreadsheet className="size-4" /> Import Massal
+              </>
+            )}
+          </Button>
+          <Button
+            onClick={() => {
+              if (!hasCategories) return;
+              setIsCreating(!isCreating);
+              setIsImporting(false);
+              setEditingItem(null);
+            }}
+            variant={isCreating ? "outline" : "default"}
+            size="sm"
+            disabled={!hasCategories}
+          >
+            {isCreating ? (
+              <>
+                <X className="size-4" /> Tutup Form
+              </>
+            ) : (
+              <>
+                <Plus className="size-4" /> Tambah Produk
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
-      {!hasCategories && (
+      {isImporting && (
+        <ProductImportPanel
+          outlets={outlets}
+          allowInventory={allowInventory}
+          onClose={() => setIsImporting(false)}
+          onError={(message) => showFeedback("error", message)}
+          onImported={({ message, createdProducts, createdCategories }) => {
+            if (createdCategories.length > 0) {
+              setCategoryList((prev) => {
+                const seen = new Set(prev.map((c) => c.id));
+                const merged = [...prev];
+                for (const cat of createdCategories) {
+                  if (!seen.has(cat.id)) {
+                    merged.push(cat);
+                    seen.add(cat.id);
+                  }
+                }
+                return merged.sort((a, b) => a.name.localeCompare(b.name, "id"));
+              });
+            }
+            if (createdProducts.length > 0) {
+              setItems((prev) => [...createdProducts, ...prev]);
+              setCurrentPage(1);
+            }
+            setIsImporting(false);
+            showFeedback("success", message);
+          }}
+        />
+      )}
+
+      {!hasCategories && !isImporting && (
         <Card className="border-[#b9dccb] bg-[#f4fbf7] shadow-sm">
           <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 gap-3">
@@ -332,16 +393,28 @@ export function ProductManager({
               <div>
                 <h3 className="text-sm font-extrabold text-[#15211d]">Tambahkan kategori dulu</h3>
                 <p className="mt-1 max-w-2xl text-xs leading-5 text-[#627069]">
-                  Kategori membuat katalog rapi sejak awal, membantu kasir menemukan produk, dan menjaga laporan penjualan lebih mudah dibaca.
+                  Kategori membuat katalog rapi sejak awal, membantu kasir menemukan produk, dan menjaga laporan penjualan lebih mudah dibaca. Atau gunakan <strong>Import Massal</strong> untuk langsung membuat produk beserta kategorinya sekaligus.
                 </p>
               </div>
             </div>
-            <Button asChild size="sm" className="w-full sm:w-auto">
-              <Link href="/categories">
-                Tambah Kategori
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => setIsImporting(true)}
+              >
+                <FileSpreadsheet className="size-4" />
+                Import Excel/CSV
+              </Button>
+              <Button asChild size="sm" className="w-full sm:w-auto">
+                <Link href="/categories">
+                  Tambah Kategori
+                  <ArrowRight className="size-4" />
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -399,7 +472,7 @@ export function ProductManager({
                   required
                 >
                   <option value="" disabled>Pilih kategori</option>
-                  {categories.map((c) => (
+                  {categoryList.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -569,7 +642,7 @@ export function ProductManager({
                   disabled={pending}
                 >
                   <option value="">Tanpa Kategori</option>
-                  {categories.map((c) => (
+                  {categoryList.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -689,7 +762,7 @@ export function ProductManager({
                 >
                   <option value="all">Semua Kategori</option>
                   <option value="uncategorized">Tanpa Kategori</option>
-                  {categories.map((c) => (
+                  {categoryList.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>

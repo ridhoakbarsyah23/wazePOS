@@ -12,12 +12,14 @@ import { hasPlanFeature, normalizePlan } from "@/shared/billing/plans";
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ add?: string }>;
+  searchParams: Promise<{ add?: string; import?: string }>;
 }) {
   const access = await requireDashboardAccess({ rule: "manageBusiness" });
   if (!access.ok) return access.lockout;
   const { session, membership, currentSubscription, subDetails, allowDarkMode } = access;
-  const shouldOpenCreateForm = (await searchParams).add === "1";
+  const resolvedSearchParams = await searchParams;
+  const shouldOpenCreateForm = resolvedSearchParams.add === "1";
+  const shouldOpenImportPanel = resolvedSearchParams.import === "1";
 
   const [products, categories, outlets] = await Promise.all([
     db
@@ -71,6 +73,7 @@ export default async function ProductsPage({
           outlets={outlets}
           allowInventory={allowInventory}
           initialCreateOpen={shouldOpenCreateForm}
+          initialImportOpen={shouldOpenImportPanel}
         />
       </PageContainer>
       <AppFooter businessName={membership.businessName} />
