@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.pathname,
+  useRouter: () => ({ prefetch: vi.fn(), push: vi.fn() }),
 }));
 
 describe("PlatformAdminNav", () => {

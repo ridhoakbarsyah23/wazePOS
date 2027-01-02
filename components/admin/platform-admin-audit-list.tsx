@@ -29,6 +29,7 @@ function getActionLabel(action: string) {
   if (action === "payment_export") return "Pembayaran diekspor";
   if (action === "payment_verified") return "Pembayaran diverifikasi";
   if (action === "payment_disbursed") return "Pembayaran dicairkan";
+  if (action === "trial_extended") return "Trial diperpanjang";
   return action;
 }
 
@@ -86,7 +87,43 @@ function getDecisionLabel(value: string | null) {
 }
 
 function AuditMetadata({ item }: { item: PlatformAdminAuditLogItem }) {
-  if (item.action !== "payment_verified" && item.action !== "payment_disbursed") return null;
+  if (
+    item.action !== "payment_verified" &&
+    item.action !== "payment_disbursed" &&
+    item.action !== "trial_extended"
+  ) {
+    return null;
+  }
+
+  if (item.action === "trial_extended") {
+    const extendDays = getMetadataNumber(item.metadata, "extendDays");
+    const totalTrialDays = getMetadataNumber(item.metadata, "totalTrialDays");
+    const newTrialEndsAt = getMetadataString(item.metadata, "newTrialEndsAt");
+    const reason = getMetadataString(item.metadata, "reason");
+    const details = [
+      extendDays !== null ? { label: "Tambahan", value: `+${extendDays} hari` } : null,
+      totalTrialDays !== null ? { label: "Total durasi trial", value: `${totalTrialDays} hari` } : null,
+      newTrialEndsAt ? { label: "Akhir trial baru", value: formatDateTime(newTrialEndsAt) } : null,
+      reason ? { label: "Alasan", value: reason } : null,
+    ].filter((detail): detail is { label: string; value: string } => Boolean(detail));
+
+    if (!details.length) return null;
+
+    return (
+      <dl className="mt-3 grid gap-2 rounded-xl border border-[#e8efeb] bg-[#fbfdfc] p-3 text-xs dark:border-[#303030] dark:bg-[#151515] sm:grid-cols-2">
+        {details.map((detail) => (
+          <div key={`${item.id}-${detail.label}`} className="min-w-0">
+            <dt className="text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#718078] dark:text-[#a3a3a3]">
+              {detail.label}
+            </dt>
+            <dd className="m-0 mt-0.5 break-words font-semibold text-[#15211d] dark:text-white">
+              {detail.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    );
+  }
 
   const decision = getDecisionLabel(getMetadataString(item.metadata, "decision"));
   const plan = getMetadataString(item.metadata, "plan");
@@ -207,6 +244,7 @@ export function PlatformAdminAuditList({
               <option value="payment_export">Pembayaran diekspor</option>
               <option value="payment_verified">Pembayaran diverifikasi</option>
               <option value="payment_disbursed">Pembayaran dicairkan</option>
+              <option value="trial_extended">Trial diperpanjang</option>
             </select>
             <Button type="submit" size="sm" className="h-11 w-full gap-2 px-3 text-xs sm:h-10 [&_svg]:size-3.5">
               <ListFilter aria-hidden="true" />

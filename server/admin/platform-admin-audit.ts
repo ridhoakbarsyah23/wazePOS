@@ -10,7 +10,8 @@ type PlatformAdminAuditAction =
   | "subscription_export"
   | "payment_export"
   | "payment_verified"
-  | "payment_disbursed";
+  | "payment_disbursed"
+  | "trial_extended";
 
 export async function recordPlatformAdminAudit(input: {
   action: PlatformAdminAuditAction;
@@ -18,7 +19,7 @@ export async function recordPlatformAdminAudit(input: {
   actorEmail: string;
   actorName?: string | null;
   businessId?: string | null;
-  entityType: "business" | "business_directory" | "subscription_directory" | "payment_directory" | "payment";
+  entityType: "business" | "business_directory" | "subscription" | "subscription_directory" | "payment_directory" | "payment";
   entityId?: string | null;
   metadata?: Record<string, unknown>;
 }) {

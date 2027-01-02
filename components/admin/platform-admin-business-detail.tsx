@@ -36,6 +36,7 @@ import type {
   PlatformAdminPaymentDetail,
 } from "@/shared/admin/platform-admin-types";
 import { formatBusinessReference, platformAdminStateMeta } from "@/shared/admin/platform-admin-ui";
+import { TRIAL_MAX_TOTAL_DAYS } from "@/shared/billing/plans";
 
 type DetailTrigger = "icon" | "full";
 
@@ -173,6 +174,10 @@ export function PlatformAdminBusinessDetail({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [extendDays, setExtendDays] = useState("7");
+  const [extendReason, setExtendReason] = useState("");
+  const [extendPending, setExtendPending] = useState(false);
+  const [extendFeedback, setExtendFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -258,7 +263,50 @@ export function PlatformAdminBusinessDetail({
     setDetail(null);
     setIsLoading(true);
     setActiveTab("overview");
+    setExtendFeedback(null);
+    setExtendReason("");
     setIsOpen(true);
+  }
+
+  async function handleExtendTrial(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (extendPending) return;
+    setExtendPending(true);
+    setExtendFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/admin/businesses/${encodeURIComponent(business.id)}/trial-extend`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            extendDays: Number(extendDays),
+            reason: extendReason.trim(),
+          }),
+        },
+      );
+      const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+      if (!response.ok) {
+        setExtendFeedback({
+          type: "error",
+          text: payload?.message ?? "Perpanjangan masa uji coba gagal disimpan.",
+        });
+        return;
+      }
+      setExtendFeedback({
+        type: "success",
+        text: payload?.message ?? "Masa uji coba berhasil diperpanjang.",
+      });
+      setExtendReason("");
+      setReloadKey((value) => value + 1);
+    } catch {
+      setExtendFeedback({
+        type: "error",
+        text: "Tidak dapat terhubung ke server.",
+      });
+    } finally {
+      setExtendPending(false);
+    }
   }
 
   function retryDetail() {
@@ -382,13 +430,74 @@ export function PlatformAdminBusinessDetail({
                             <Badge className="w-fit shrink-0" variant={currentMeta.variant}>{currentMeta.label}</Badge>
                           </div>
                         </div>
-                        <dl className="grid min-w-0 grid-cols-1 gap-2 sm:gap-3 min-[420px]:grid-cols-2">
+                        <dl className="grid min-w-0 grid-cols-1 gap-2 sm:gap-3 min-[420px]:grid-cols-3">
+                          <DetailItem icon={CalendarDays} label="Mulai trial" value={formatDate(currentBusiness.trialStartedAt ?? currentBusiness.createdAt)} />
                           <DetailItem icon={Clock3} label="Akhir trial" value={formatDate(currentBusiness.trialEndsAt)} />
                           <DetailItem icon={CalendarDays} label="Akhir periode" value={formatDate(currentBusiness.currentPeriodEnd)} />
                         </dl>
-                        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
-                          Status ini bersifat read-only. Perubahan subscription dilakukan melalui alur pelanggan, bukan dari halaman Dashboard Admin.
-                        </p>
+                        {currentBusiness.subscriptionStatus === "trialing" && currentBusiness.onboardingCompleted ? (
+                          <form
+                            onSubmit={(event) => void handleExtendTrial(event)}
+                            className="space-y-3 rounded-2xl border border-[#cfe5d9] bg-[#f4faf7] p-4"
+                          >
+                            <div>
+                              <h3 className="m-0 text-sm font-extrabold text-[#15211d]">
+                                Perpanjang masa uji coba (maks. total {TRIAL_MAX_TOTAL_DAYS} hari)
+                              </h3>
+                              <p className="m-0 mt-1 text-xs leading-5 text-[#52645c]">
+                                Khusus pengguna aktif ({detail?.activity.saleCount ?? currentBusiness.saleCount ?? 0} transaksi selesai). Sistem otomatis membatasi total durasi maksimal {TRIAL_MAX_TOTAL_DAYS} hari sejak tanggal mulai trial dan mencatatnya ke jejak audit.
+                              </p>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-[140px_minmax(0,1fr)]">
+                              <label className="grid gap-1 text-xs font-bold text-[#34443d]">
+                                Tambah hari
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={TRIAL_MAX_TOTAL_DAYS}
+                                  required
+                                  disabled={extendPending}
+                                  value={extendDays}
+                                  onChange={(event) => setExtendDays(event.target.value)}
+                                  className="h-10 rounded-xl border border-[#c3d6cc] bg-white px-3 text-sm font-bold text-[#15211d] outline-none focus:border-[#198760]"
+                                />
+                              </label>
+                              <label className="grid gap-1 text-xs font-bold text-[#34443d]">
+                                Alasan perpanjangan
+                                <input
+                                  type="text"
+                                  required
+                                  minLength={5}
+                                  maxLength={300}
+                                  disabled={extendPending}
+                                  value={extendReason}
+                                  onChange={(event) => setExtendReason(event.target.value)}
+                                  placeholder="Mis. Pengguna aktif sedang proses migrasi katalog & uji kasir"
+                                  className="h-10 rounded-xl border border-[#c3d6cc] bg-white px-3 text-sm text-[#15211d] outline-none focus:border-[#198760]"
+                                />
+                              </label>
+                            </div>
+                            {extendFeedback && (
+                              <p
+                                role={extendFeedback.type === "error" ? "alert" : "status"}
+                                className={`m-0 rounded-xl px-3 py-2 text-xs font-semibold ${
+                                  extendFeedback.type === "success"
+                                    ? "bg-[#eaf7f0] text-[#106348]"
+                                    : "bg-rose-50 text-rose-700"
+                                }`}
+                              >
+                                {extendFeedback.text}
+                              </p>
+                            )}
+                            <Button type="submit" size="sm" disabled={extendPending || extendReason.trim().length < 5}>
+                              {extendPending ? "Menyimpan perpanjangan..." : "Perpanjang Uji Coba"}
+                            </Button>
+                          </form>
+                        ) : (
+                          <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
+                            Perpanjangan uji coba hanya tersedia untuk akun aktif yang sedang dalam status trial.
+                          </p>
+                        )}
                       </div>
                     ) : <EmptyDetail>Belum ada subscription untuk usaha ini.</EmptyDetail>}
                   </TabsContent>
@@ -452,7 +561,7 @@ export function PlatformAdminBusinessDetail({
                   </TabsContent>
 
                   <TabsContent value="audit">
-                    {detail?.auditLog.length ? <ul className="min-w-0 space-y-2">{detail.auditLog.map((item) => <li key={item.id} className="min-w-0 overflow-hidden rounded-2xl border border-[#e5eee9] bg-[#f9fcfa] p-3 sm:p-3.5"><div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2"><p className="m-0 min-w-0 flex-1 break-words text-xs font-extrabold text-[#15211d]">{item.action === "business_follow_up_created" ? "Tindak lanjut dicatat" : item.action === "business_detail_view" ? "Detail usaha dibuka" : item.action === "business_export" ? "Daftar usaha diekspor" : item.action}</p><time className="shrink-0 text-[11px] tabular-nums text-[#82928a]">{formatDateTime(item.createdAt)}</time></div><p className="m-0 mt-1 min-w-0 break-all text-xs leading-5 text-[#627069]">{item.adminName ?? item.adminEmail ?? "Admin"}</p></li>)}</ul> : <EmptyDetail>Belum ada aktivitas admin terekam.</EmptyDetail>}
+                    {detail?.auditLog.length ? <ul className="min-w-0 space-y-2">{detail.auditLog.map((item) => <li key={item.id} className="min-w-0 overflow-hidden rounded-2xl border border-[#e5eee9] bg-[#f9fcfa] p-3 sm:p-3.5"><div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2"><p className="m-0 min-w-0 flex-1 break-words text-xs font-extrabold text-[#15211d]">{item.action === "business_follow_up_created" ? "Tindak lanjut dicatat" : item.action === "business_detail_view" ? "Detail usaha dibuka" : item.action === "business_export" ? "Daftar usaha diekspor" : item.action === "trial_extended" ? "Trial diperpanjang" : item.action}</p><time className="shrink-0 text-[11px] tabular-nums text-[#82928a]">{formatDateTime(item.createdAt)}</time></div><p className="m-0 mt-1 min-w-0 break-all text-xs leading-5 text-[#627069]">{item.adminName ?? item.adminEmail ?? "Admin"}</p></li>)}</ul> : <EmptyDetail>Belum ada aktivitas admin terekam.</EmptyDetail>}
                   </TabsContent>
                 </Tabs>
               )}
