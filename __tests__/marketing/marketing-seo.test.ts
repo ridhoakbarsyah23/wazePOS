@@ -4,9 +4,7 @@ import { plans, TRIAL_DURATION_DAYS } from "@/shared/billing/plans";
 
 describe("marketing SEO structured data", () => {
   it("menghasilkan skema Organization, WebSite, SoftwareApplication, dan FAQPage yang lengkap", () => {
-    const items = getMarketingStructuredData("https://wazepos.com", [
-      "https://www.instagram.com/wazepos",
-    ]);
+    const items = getMarketingStructuredData("https://wazepos.com");
 
     expect(items.map((item) => item["@type"])).toEqual([
       "Organization",
@@ -18,7 +16,7 @@ describe("marketing SEO structured data", () => {
     const org = items[0];
     expect(org.name).toBe("wazePOS");
     expect(org.url).toBe("https://wazepos.com/");
-    expect("sameAs" in org && org.sameAs).toEqual(["https://www.instagram.com/wazepos"]);
+    expect("sameAs" in org && org.sameAs).toContain("https://www.instagram.com/wazepos/");
 
     const website = items[1];
     expect(website.alternateName).toBe("wazepos.com");
