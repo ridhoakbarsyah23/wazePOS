@@ -47,11 +47,35 @@ describe("PosTerminal", () => {
     sessionStorage.clear();
   });
 
-  it("tidak menawarkan QRIS sebelum integrasi pembayaran resmi tersedia", () => {
+  it("menawarkan Tunai & QRIS (pencatatan manual) pada Tumbuh, sambil mengunci Debit/Kredit", () => {
     renderTerminal();
 
-    expect(screen.queryByRole("button", { name: /QRIS/i })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Tunai$/i })).toBeDefined();
+    const qrisButton = screen.getByRole("button", { name: /^QRIS$/i });
+    const cashButton = screen.getByRole("button", { name: /^Tunai$/i });
+    const debitButton = screen.getByRole("button", { name: /Debit/i });
+
+    expect(cashButton.hasAttribute("disabled")).toBe(false);
+    expect(qrisButton.hasAttribute("disabled")).toBe(false);
+    expect(debitButton.hasAttribute("disabled")).toBe(true);
+
+    fireEvent.click(qrisButton);
+    expect(screen.getByText(/Pencatatan manual QRIS/i)).toBeDefined();
+  });
+
+  it("mengunci tombol checkout saat trial kedaluwarsa tetapi daftar produk tetap terlihat", () => {
+    render(
+      <PosTerminal
+        {...terminalProps}
+        checkoutDisabledReason="Masa uji coba gratis 14 hari Anda telah berakhir."
+      />,
+    );
+
+    expect(screen.getByText("Kopi Susu")).toBeDefined();
+    addProduct();
+
+    const checkoutButton = screen.getByRole("button", { name: /Bayar tunai/ });
+    expect(checkoutButton.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/Masa uji coba gratis 14 hari Anda telah berakhir/i)).toBeDefined();
   });
 
   it("meminta konfirmasi sebelum mengosongkan seluruh pesanan", async () => {

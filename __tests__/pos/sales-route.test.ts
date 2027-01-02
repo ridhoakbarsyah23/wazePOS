@@ -128,22 +128,78 @@ describe("POST /api/sales", () => {
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
-  it("menolak QRIS pada Paket Tumbuh (hanya tunai)", async () => {
+  it("menerima QRIS (pencatatan manual) pada Paket Tumbuh", async () => {
+    const queryResults = [
+      [{ id: outletId }],
+      [{
+        id: productId,
+        name: "Kopi Susu",
+        sellingPrice: 10_000,
+        costPrice: 6_000,
+        trackStock: false,
+        stockId: null,
+        quantity: 0,
+      }],
+    ];
+    const insertedValues: unknown[] = [];
+    const tx = {
+      select: vi.fn(() => selectBuilder(queryResults.shift() ?? [])),
+      update: vi.fn(),
+      insert: makeTxInsert(insertedValues),
+    };
+    mocks.transaction.mockImplementation(async (callback) => callback(tx));
+
     const response = await POST(saleRequest({ paymentMethod: "qris", paidAmount: 20_000 }));
     const body = await response.json();
 
-    expect(response.status).toBe(403);
-    expect(body.code).toBe("PAYMENT_METHOD_UNAVAILABLE");
-    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(body).toMatchObject({ total: 20_000, changeAmount: 0 });
+    expect(insertedValues[1]).toEqual(expect.objectContaining({ paymentMethod: "qris" }));
   });
 
-  it("menolak QRIS pada Paket Bisnis sampai integrasi resmi tersedia", async () => {
+  it("menerima QRIS (pencatatan manual) pada Paket Bisnis", async () => {
     mocks.getBusinessSubscription.mockResolvedValue(activeSubscription("bisnis"));
+    const queryResults = [
+      [{ id: outletId }],
+      [{
+        id: productId,
+        name: "Kopi Susu",
+        sellingPrice: 10_000,
+        costPrice: 6_000,
+        trackStock: false,
+        stockId: null,
+        quantity: 0,
+      }],
+    ];
+    const insertedValues: unknown[] = [];
+    const tx = {
+      select: vi.fn(() => selectBuilder(queryResults.shift() ?? [])),
+      update: vi.fn(),
+      insert: makeTxInsert(insertedValues),
+    };
+    mocks.transaction.mockImplementation(async (callback) => callback(tx));
+
     const response = await POST(saleRequest({ paymentMethod: "qris", paidAmount: 20_000 }));
     const body = await response.json();
 
+    expect(response.status).toBe(201);
+    expect(body).toMatchObject({ total: 20_000, changeAmount: 0 });
+    expect(insertedValues[1]).toEqual(expect.objectContaining({ paymentMethod: "qris" }));
+  });
+
+  it("menolak transaksi baru saat masa uji coba telah kedaluwarsa", async () => {
+    mocks.getBusinessSubscription.mockResolvedValue({
+      ...activeSubscription("tumbuh"),
+      status: "trialing" as const,
+      trialEndsAt: new Date(Date.now() - 86_400_000),
+      currentPeriodEnd: null,
+    });
+
+    const response = await POST(saleRequest());
+    const body = await response.json();
+
     expect(response.status).toBe(403);
-    expect(body.code).toBe("PAYMENT_METHOD_UNAVAILABLE");
+    expect(body.code).toBe("SUBSCRIPTION_EXPIRED");
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
