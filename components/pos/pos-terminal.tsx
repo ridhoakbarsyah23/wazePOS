@@ -20,6 +20,7 @@ import {
   Lock,
   Minus,
   Plus,
+  QrCode,
   ScanBarcode,
   Search,
   ShoppingBasket,
@@ -66,6 +67,7 @@ const money = (value: number) => `Rp ${value.toLocaleString("id-ID")}`;
 
 const PAYMENT_METHODS = [
   { id: "cash", label: "Tunai", icon: Banknote, hint: "Uang tunai & kembalian" },
+  { id: "qris", label: "QRIS", icon: QrCode, hint: "Pencatatan manual QRIS (pastikan dana sudah masuk)" },
   { id: "debit", label: "Debit", icon: CreditCard, hint: "Kartu debit via mesin EDC" },
   { id: "credit", label: "Kredit", icon: CreditCard, hint: "Kartu kredit via mesin EDC" },
 ] as const;
@@ -75,6 +77,7 @@ export function PosTerminal({
   outlets,
   initialOutletId,
   allowCustomerLookup = false,
+  allowQrisPayment = true,
   allowNonCashPayments,
   allowInventory = true,
   allowSaleItemNotes = false,
@@ -86,6 +89,8 @@ export function PosTerminal({
   outlets: PosOutlet[];
   initialOutletId: string;
   allowCustomerLookup?: boolean;
+  /** Pencatatan manual QRIS tersedia di paket Tumbuh & Bisnis. */
+  allowQrisPayment?: boolean;
   allowNonCashPayments: boolean;
   allowInventory?: boolean;
   /** wazePOS Bisnis: kasir bisa mengisi catatan per item (mis. less sugar). Tumbuh: tampil terkunci. */
@@ -106,7 +111,7 @@ export function PosTerminal({
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "debit" | "credit">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "qris" | "debit" | "credit">("cash");
   const [paidAmount, setPaidAmount] = useState("");
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
@@ -487,7 +492,9 @@ export function PosTerminal({
         text:
           paymentMethod === "cash"
             ? `Transaksi berhasil. Kembalian ${money(result.changeAmount)}.`
-            : `Transaksi ${paymentMethod === "debit" ? "kartu debit" : "kartu kredit"} berhasil (Lunas).`,
+            : paymentMethod === "qris"
+              ? "Transaksi QRIS (pencatatan manual) berhasil dicatat (Lunas)."
+              : `Transaksi ${paymentMethod === "debit" ? "kartu debit" : "kartu kredit"} berhasil (Lunas).`,
       });
       setInvoiceId(result.saleId);
       setCart([]);
@@ -529,11 +536,13 @@ export function PosTerminal({
       if (e.key === "F4") {
         e.preventDefault();
         setPaymentMethod((prev) => {
-          if (prev === "cash") {
-            return allowNonCashPayments ? "debit" : "cash";
-          }
-          if (prev === "debit") return "credit";
-          return "cash";
+          const enabled: Array<"cash" | "qris" | "debit" | "credit"> = [
+            "cash",
+            ...(allowQrisPayment ? (["qris"] as const) : []),
+            ...(allowNonCashPayments ? (["debit", "credit"] as const) : []),
+          ];
+          const idx = enabled.indexOf(prev);
+          return enabled[(idx + 1) % enabled.length] ?? "cash";
         });
         return;
       }
@@ -609,7 +618,7 @@ export function PosTerminal({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [products, cart, total, allowNonCashPayments, paymentMethod, showReceiptModal, search, addProductFromEntry]);
+  }, [products, cart, total, allowQrisPayment, allowNonCashPayments, paymentMethod, showReceiptModal, search, addProductFromEntry]);
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const activeOutletName = outlets.find((outlet) => outlet.id === outletId)?.name ?? "Gerai";
@@ -1129,12 +1138,13 @@ export function PosTerminal({
 
           <div className="mt-4 rounded-2xl border border-[#e5ede8] bg-white p-3">
             <p className="mb-2 text-xs font-bold text-[#44534c]">Metode pembayaran</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {PAYMENT_METHODS.map((method) => {
                 const Icon = method.icon;
                 const isSelected = paymentMethod === method.id;
                 const isLocked =
-                  (method.id === "debit" || method.id === "credit") && !allowNonCashPayments;
+                  (method.id === "qris" && !allowQrisPayment) ||
+                  ((method.id === "debit" || method.id === "credit") && !allowNonCashPayments);
                 return (
                   <button
                     key={method.id}
@@ -1161,6 +1171,15 @@ export function PosTerminal({
                 );
               })}
             </div>
+
+            {paymentMethod === "qris" && (
+              <div className="mt-3 flex gap-2 rounded-xl border-l-4 border-[#198760] bg-[#f4f8f6] px-3 py-2.5 text-xs leading-5 text-[#44534c]">
+                <QrCode className="mt-0.5 size-4 shrink-0 text-[#198760]" />
+                <span>
+                  Pencatatan manual QRIS: pastikan dana sebesar <strong className="whitespace-nowrap">{money(total)}</strong> sudah masuk ke QRIS gerai sebelum menyelesaikan transaksi.
+                </span>
+              </div>
+            )}
 
             {(paymentMethod === "debit" || paymentMethod === "credit") && (
               <div className="mt-3 flex gap-2 rounded-xl border-l-4 border-[#198760] bg-[#f4f8f6] px-3 py-2.5 text-xs leading-5 text-[#44534c]">
@@ -1247,7 +1266,9 @@ export function PosTerminal({
               ? "Menyimpan transaksi..."
               : paymentMethod === "cash"
                   ? `Bayar tunai · ${money(total)}`
-                  : `Selesaikan transaksi · ${money(total)}`}
+                  : paymentMethod === "qris"
+                    ? `Catat QRIS lunas · ${money(total)}`
+                    : `Selesaikan transaksi · ${money(total)}`}
           </button>
         </div>
       </aside>

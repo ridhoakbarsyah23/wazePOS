@@ -6,8 +6,16 @@ import { db } from "@/db";
 import { subscriptionPayment } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
+import { insertPendingSubscriptionPayment } from "@/server/billing/order-number";
 import { getBankTransferDestination, isBankTransferConfigured } from "@/shared/billing/bank-transfer";
-import { plans } from "@/shared/billing/plans";
+import {
+  calculateSubscriptionPrice,
+  CURRENT_PRICING_VERSION,
+  LEGACY_PRICING_VERSION,
+  normalizeBillingCycle,
+  normalizeOutletCount,
+  type BillingCycle,
+} from "@/shared/billing/plans";
 import { createBankTransferOrderSchema } from "@/shared/validation/subscription";
 
 type PendingPayment = typeof subscriptionPayment.$inferSelect;
@@ -21,7 +29,12 @@ async function getPendingPayment(subscriptionId: string) {
   return payment;
 }
 
-function pendingPaymentResponse(payment: PendingPayment, selectedPlan: PendingPayment["plan"]) {
+function pendingPaymentResponse(
+  payment: PendingPayment,
+  selectedPlan: PendingPayment["plan"],
+  billingCycle: BillingCycle,
+  outletCount: number,
+) {
   if (payment.provider !== "bank_transfer") {
     return NextResponse.json(
       {
@@ -32,10 +45,16 @@ function pendingPaymentResponse(payment: PendingPayment, selectedPlan: PendingPa
     );
   }
   const destination = getBankTransferDestination();
-  if (payment.plan === selectedPlan) {
+  if (
+    payment.plan === selectedPlan &&
+    normalizeBillingCycle(payment.billingCycle) === billingCycle &&
+    normalizeOutletCount(payment.plan, payment.outletCount) === outletCount
+  ) {
     return NextResponse.json({
       paymentId: payment.id,
       orderId: payment.providerOrderId,
+      billingCycle: normalizeBillingCycle(payment.billingCycle),
+      outletCount: normalizeOutletCount(payment.plan, payment.outletCount),
       amount: payment.amount,
       destination,
       proofUploaded: Boolean(payment.transferProofData),
@@ -45,7 +64,7 @@ function pendingPaymentResponse(payment: PendingPayment, selectedPlan: PendingPa
 
   return NextResponse.json(
     {
-      message: "Masih ada pembayaran paket lain yang tertunda. Selesaikan pembayaran tersebut sebelum memilih paket baru.",
+      message: "Masih ada pembayaran paket lain yang tertunda. Batalkan atau selesaikan pembayaran tersebut sebelum memilih paket baru.",
     },
     { status: 409 },
   );
@@ -82,29 +101,47 @@ export async function POST(request: Request) {
   }
 
   const selectedPlan = parsed.data.plan;
-  const amount = plans[selectedPlan].annualPrice;
+  const billingCycle = normalizeBillingCycle(parsed.data.billingCycle);
+  const outletCount = normalizeOutletCount(selectedPlan, parsed.data.outletCount);
+  const pricingVersion =
+    currentSubscription.pricingVersion === LEGACY_PRICING_VERSION &&
+    billingCycle === "yearly" &&
+    selectedPlan === currentSubscription.plan
+      ? LEGACY_PRICING_VERSION
+      : CURRENT_PRICING_VERSION;
+  const priceBreakdown = calculateSubscriptionPrice({
+    plan: selectedPlan,
+    billingCycle,
+    outletCount,
+    pricingVersion,
+  });
+  const amount = priceBreakdown.totalAmount;
   const existingPayment = await getPendingPayment(currentSubscription.id);
-  if (existingPayment) return pendingPaymentResponse(existingPayment, selectedPlan);
+  if (existingPayment) {
+    return pendingPaymentResponse(existingPayment, selectedPlan, billingCycle, priceBreakdown.outletCount);
+  }
 
-  const orderId = `WZP-${Date.now()}-${randomUUID().slice(0, 8)}`;
   const paymentId = randomUUID();
   const destination = getBankTransferDestination();
 
+  let orderId: string;
   try {
-    await db.insert(subscriptionPayment).values({
+    ({ orderId } = await insertPendingSubscriptionPayment({
       id: paymentId,
       businessId: membership.businessId,
       subscriptionId: currentSubscription.id,
       plan: selectedPlan,
+      billingCycle,
+      outletCount: priceBreakdown.outletCount,
       amount,
       provider: "bank_transfer",
-      providerOrderId: orderId,
-      status: "pending",
-    });
+    }));
   } catch (error) {
     if ((error as { code?: string }).code === "23505") {
       const concurrentPayment = await getPendingPayment(currentSubscription.id);
-      if (concurrentPayment) return pendingPaymentResponse(concurrentPayment, selectedPlan);
+      if (concurrentPayment) {
+        return pendingPaymentResponse(concurrentPayment, selectedPlan, billingCycle, priceBreakdown.outletCount);
+      }
     }
     console.error("Failed to prepare bank transfer payment", error instanceof Error ? error.message : "Unknown error");
     return NextResponse.json({ message: "Checkout belum dapat disiapkan. Silakan coba kembali." }, { status: 500 });
@@ -113,6 +150,8 @@ export async function POST(request: Request) {
   return NextResponse.json({
     paymentId,
     orderId,
+    billingCycle,
+    outletCount: priceBreakdown.outletCount,
     amount,
     destination,
     proofUploaded: false,

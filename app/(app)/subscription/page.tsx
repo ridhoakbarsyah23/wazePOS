@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -25,14 +25,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { db } from "@/db";
-import { subscriptionPayment } from "@/db/schema";
+import { outlet, subscriptionPayment } from "@/db/schema";
 import { requireDashboardAccess } from "@/server/access/dashboard-access";
 import { isMidtransConfigured, isMidtransProduction } from "@/server/billing/midtrans";
 import {
   getBankTransferDestination,
   isBankTransferConfigured,
 } from "@/shared/billing/bank-transfer";
-import { normalizePlan, plans } from "@/shared/billing/plans";
+import {
+  CURRENT_PRICING_VERSION,
+  normalizeBillingCycle,
+  normalizeOutletCount,
+  normalizePlan,
+  plans,
+} from "@/shared/billing/plans";
 
 const statusLabels = {
   trialing: "Masa trial",
@@ -59,22 +65,31 @@ export default async function SubscriptionPage({
   if (!access.ok) return access.lockout;
   const { session, membership, currentSubscription, subDetails, allowDarkMode } = access;
 
-  const payments = await db
-    .select({
-      id: subscriptionPayment.id,
-      orderId: subscriptionPayment.providerOrderId,
-      provider: subscriptionPayment.provider,
-      plan: subscriptionPayment.plan,
-      amount: subscriptionPayment.amount,
-      status: subscriptionPayment.status,
-      proofUploaded: subscriptionPayment.transferProofData,
-      verificationNote: subscriptionPayment.verificationNote,
-      createdAt: subscriptionPayment.createdAt,
-    })
-    .from(subscriptionPayment)
-    .where(eq(subscriptionPayment.businessId, membership.businessId))
-    .orderBy(desc(subscriptionPayment.createdAt))
-    .limit(8);
+  const [payments, outletCountRows] = await Promise.all([
+    db
+      .select({
+        id: subscriptionPayment.id,
+        orderId: subscriptionPayment.providerOrderId,
+        provider: subscriptionPayment.provider,
+        plan: subscriptionPayment.plan,
+        billingCycle: subscriptionPayment.billingCycle,
+        outletCount: subscriptionPayment.outletCount,
+        amount: subscriptionPayment.amount,
+        status: subscriptionPayment.status,
+        proofUploaded: subscriptionPayment.transferProofData,
+        verificationNote: subscriptionPayment.verificationNote,
+        createdAt: subscriptionPayment.createdAt,
+      })
+      .from(subscriptionPayment)
+      .where(eq(subscriptionPayment.businessId, membership.businessId))
+      .orderBy(desc(subscriptionPayment.createdAt))
+      .limit(8),
+    db
+      .select({ count: count() })
+      .from(outlet)
+      .where(eq(outlet.businessId, membership.businessId)),
+  ]);
+  const currentOutletCount = Math.max(1, Number(outletCountRows[0]?.count ?? 1));
 
   const pendingPayment = currentSubscription
     ? (
@@ -84,6 +99,8 @@ export default async function SubscriptionPage({
             orderId: subscriptionPayment.providerOrderId,
             provider: subscriptionPayment.provider,
             plan: subscriptionPayment.plan,
+            billingCycle: subscriptionPayment.billingCycle,
+            outletCount: subscriptionPayment.outletCount,
             amount: subscriptionPayment.amount,
             proofUploaded: subscriptionPayment.transferProofData,
             senderBank: subscriptionPayment.senderBank,
@@ -101,6 +118,14 @@ export default async function SubscriptionPage({
     : null;
 
   const selectedPlan = normalizePlan(currentSubscription?.plan);
+  const initialBillingCycle = normalizeBillingCycle(
+    pendingPayment?.billingCycle ?? currentSubscription?.billingCycle ?? "yearly",
+  );
+  const initialOutletCount = normalizeOutletCount(
+    "bisnis",
+    pendingPayment?.outletCount ?? Math.max(currentSubscription?.outletQuota ?? 1, currentOutletCount),
+  );
+  const pricingVersion = currentSubscription?.pricingVersion ?? CURRENT_PRICING_VERSION;
   const trialIsActive =
     currentSubscription?.status === "trialing" && currentSubscription.trialEndsAt > new Date();
   const statusLabel = currentSubscription
@@ -125,12 +150,13 @@ export default async function SubscriptionPage({
             <AlertTriangle className="mt-0.5 size-5 shrink-0" />
             <div>
               <h2 className="m-0 text-sm font-extrabold">
-                Masa Layanan Uji Coba (Trial) Telah Berakhir
+                Masa Layanan Uji Coba (Trial) atau Langganan Telah Berakhir
               </h2>
               <p className="m-0 mt-1 text-xs leading-relaxed opacity-90">
-                Operasional kasir, katalog produk, dan manajemen data saat ini dinonaktifkan
-                sementara. Silakan pilih paket langganan di bawah ini (wazePOS Tumbuh atau wazePOS
-                Bisnis) dan selesaikan pembayaran untuk mengaktifkan kembali akun Anda.
+                Data usaha Anda tetap dapat dilihat, namun transaksi baru dan perubahan data saat
+                ini dikunci sementara. Silakan pilih paket langganan di bawah ini (wazePOS Tumbuh
+                atau wazePOS Bisnis), pilih siklus bulanan atau tahunan, lalu selesaikan pembayaran
+                untuk membuka kembali transaksi.
               </p>
             </div>
           </div>
@@ -140,7 +166,7 @@ export default async function SubscriptionPage({
           icon={<CreditCard className="size-5" />}
           kicker="Langganan & Paket"
           title="Kelola paket wazePOS"
-          description="Bandingkan paket dan aktifkan langganan tahunan untuk operasional bisnis Anda."
+          description="Pilih paket, siklus bulanan atau tahunan, serta jumlah gerai sesuai kebutuhan bisnis Anda."
           badges={<Badge>{plans[selectedPlan].name}</Badge>}
           actions={
             <Button asChild variant="outline" size="sm">
@@ -186,7 +212,13 @@ export default async function SubscriptionPage({
                   Penagihan
                 </p>
                 <strong className="text-base">
-                  {currentSubscription?.status === "active" ? "Aktif Tahunan" : "Belum diaktifkan"}
+                  {currentSubscription?.status === "active"
+                    ? `${currentSubscription.billingCycle === "monthly" ? "Aktif Bulanan" : "Aktif Tahunan"}${
+                        selectedPlan === "bisnis"
+                          ? ` · ${currentSubscription.outletQuota} Gerai`
+                          : ""
+                      }`
+                    : "Belum diaktifkan"}
                 </strong>
               </div>
             </div>
@@ -201,13 +233,19 @@ export default async function SubscriptionPage({
             >
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
               {pendingPayment.provider === "midtrans"
-                ? `Pesanan Midtrans ${pendingPayment.orderId} masih menunggu penyelesaian. Selesaikan pembayaran atau cek status di bawah.`
-                : `Pesanan ${pendingPayment.orderId} menunggu verifikasi admin. Lengkapi bukti transfer di bawah bila belum diunggah.`}
+                ? `Pesanan Midtrans ${pendingPayment.orderId} masih menunggu penyelesaian. Selesaikan pembayaran, cek status, atau batalkan pesanan di bawah.`
+                : pendingPayment.proofUploaded
+                  ? `Bukti transfer pesanan ${pendingPayment.orderId} telah diterima dan sedang menunggu verifikasi admin.`
+                  : `Pesanan transfer ${pendingPayment.orderId} belum dilengkapi bukti transfer. Unggah bukti transfer di bawah atau batalkan pesanan jika ingin mengganti paket.`}
             </div>
           )}
 
           <SubscriptionPlanManager
             initialPlan={selectedPlan}
+            initialBillingCycle={initialBillingCycle}
+            initialOutletCount={initialOutletCount}
+            currentOutletCount={currentOutletCount}
+            pricingVersion={pricingVersion}
             canChangePlan={Boolean(trialIsActive)}
             subscriptionStatus={currentSubscription?.status ?? "missing"}
             paymentConfigured={isBankTransferConfigured()}
@@ -223,6 +261,8 @@ export default async function SubscriptionPage({
                     orderId: pendingPayment.orderId,
                     provider: pendingPayment.provider,
                     plan: pendingPayment.plan,
+                    billingCycle: normalizeBillingCycle(pendingPayment.billingCycle),
+                    outletCount: normalizeOutletCount(pendingPayment.plan, pendingPayment.outletCount),
                     amount: pendingPayment.amount,
                     proofUploaded: Boolean(pendingPayment.proofUploaded),
                     senderBank: pendingPayment.senderBank,
@@ -276,8 +316,19 @@ export default async function SubscriptionPage({
                         {payment.verificationNote}
                       </span>
                     )}
+                    {payment.status === "expired" && payment.verificationNote && (
+                      <span className="mt-1 block max-w-[220px] whitespace-normal font-sans text-ink-muted">
+                        {payment.verificationNote}
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="font-bold text-ink">{plans[payment.plan].name}</TableCell>
+                  <TableCell className="font-bold text-ink">
+                    {plans[payment.plan].name}
+                    <span className="mt-0.5 block font-sans text-[11px] font-medium text-ink-muted">
+                      {payment.billingCycle === "monthly" ? "Bulanan" : "Tahunan"}
+                      {payment.plan === "bisnis" ? ` · ${payment.outletCount} Gerai` : " · 1 Gerai"}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-ink-muted">
                     {payment.createdAt.toLocaleDateString("id-ID", { dateStyle: "medium" })}
                   </TableCell>
@@ -296,7 +347,14 @@ export default async function SubscriptionPage({
                     >
                       {payment.provider === "midtrans" && payment.status === "pending"
                         ? "Menunggu pembayaran"
-                        : paymentStatusLabels[payment.status]}
+                        : payment.provider !== "midtrans" &&
+                            payment.status === "pending" &&
+                            !payment.proofUploaded
+                          ? "Menunggu bukti transfer"
+                          : payment.status === "expired" &&
+                              payment.verificationNote?.startsWith("Dibatalkan")
+                            ? "Dibatalkan"
+                            : paymentStatusLabels[payment.status]}
                     </Badge>
                   </TableCell>
                 </TableRow>

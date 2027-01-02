@@ -28,6 +28,7 @@ import {
   subscriptionPayment,
   user,
 } from "@/db/schema";
+import { isMissingSchemaError } from "@/server/db/schema-errors";
 import { requirePlatformAdmin } from "@/server/admin/platform-admin";
 import { getTodayFollowUps, getTodayWIBDateString } from "@/server/admin/platform-admin-follow-up";
 import {
@@ -430,15 +431,30 @@ export async function getPlatformAdminStats(now: Date = new Date()) {
         paidRevenue: sql<number>`coalesce(sum(${subscriptionPayment.amount}) filter (where ${subscriptionPayment.status} = 'paid'), 0)::bigint`,
       })
       .from(subscriptionPayment),
-    db
-      .select({
-        totalSubscriptions: sql<number>`count(*)::int`,
-        // Gunakan batas masa aktif yang sama dengan ringkasan dan filter daftar.
-        currentActiveSubscriptions: sql<number>`count(*) filter (where ${subscription.status} = 'active' and (${subscription.currentPeriodEnd} is null or ${subscription.currentPeriodEnd} > ${nowParam}))::int`,
-        activeMrr: sql<number>`coalesce(sum(case when ${subscription.status} = 'active' and (${subscription.currentPeriodEnd} is null or ${subscription.currentPeriodEnd} > ${nowParam}) then case when ${subscription.plan} = 'bisnis' then ${sql.raw(String(Math.round(plans.bisnis.annualPrice / 12)))} else ${sql.raw(String(Math.round(plans.tumbuh.annualPrice / 12)))} end else 0 end), 0)::bigint`,
-        trialEndingSoon: sql<number>`count(*) filter (where ${subscription.status} = 'trialing' and ${subscription.trialEndsAt} > ${nowParam} and ${subscription.trialEndsAt} <= ${trialWindowEndParam})::int`,
-      })
-      .from(subscription),
+    (async () => {
+      try {
+        return await db
+          .select({
+            totalSubscriptions: sql<number>`count(*)::int`,
+            // Gunakan batas masa aktif yang sama dengan ringkasan dan filter daftar.
+            currentActiveSubscriptions: sql<number>`count(*) filter (where ${subscription.status} = 'active' and (${subscription.currentPeriodEnd} is null or ${subscription.currentPeriodEnd} > ${nowParam}))::int`,
+            activeMrr: sql<number>`coalesce(sum(case when ${subscription.status} = 'active' and (${subscription.currentPeriodEnd} is null or ${subscription.currentPeriodEnd} > ${nowParam}) then case when ${subscription.pricingVersion} = 'legacy_v1' then case when ${subscription.plan} = 'bisnis' then ${sql.raw(String(Math.round(950_000 / 12)))} else ${sql.raw(String(Math.round(450_000 / 12)))} end when ${subscription.plan} = 'bisnis' then case when ${subscription.billingCycle} = 'monthly' then ${sql.raw(String(plans.bisnis.monthlyPrice))} + greatest(0, least(5, ${subscription.outletQuota}) - 1) * ${sql.raw(String(plans.bisnis.extraOutletMonthlyPrice))} else round((${sql.raw(String(plans.bisnis.annualPrice))} + greatest(0, least(5, ${subscription.outletQuota}) - 1) * ${sql.raw(String(plans.bisnis.extraOutletAnnualPrice))}) / 12.0) end else case when ${subscription.billingCycle} = 'monthly' then ${sql.raw(String(plans.tumbuh.monthlyPrice))} else ${sql.raw(String(Math.round(plans.tumbuh.annualPrice / 12)))} end end else 0 end), 0)::bigint`,
+            trialEndingSoon: sql<number>`count(*) filter (where ${subscription.status} = 'trialing' and ${subscription.trialEndsAt} > ${nowParam} and ${subscription.trialEndsAt} <= ${trialWindowEndParam})::int`,
+          })
+          .from(subscription);
+      } catch (error) {
+        if (!isMissingSchemaError(error)) throw error;
+        // Fallback aman bila migrasi 0033 (pricing_version/billing_cycle/outlet_quota) belum dijalankan.
+        return await db
+          .select({
+            totalSubscriptions: sql<number>`count(*)::int`,
+            currentActiveSubscriptions: sql<number>`count(*) filter (where ${subscription.status} = 'active' and (${subscription.currentPeriodEnd} is null or ${subscription.currentPeriodEnd} > ${nowParam}))::int`,
+            activeMrr: sql<number>`coalesce(sum(case when ${subscription.status} = 'active' and (${subscription.currentPeriodEnd} is null or ${subscription.currentPeriodEnd} > ${nowParam}) then case when ${subscription.plan} = 'bisnis' then ${sql.raw(String(Math.round(plans.bisnis.annualPrice / 12)))} else ${sql.raw(String(Math.round(plans.tumbuh.annualPrice / 12)))} end else 0 end), 0)::bigint`,
+            trialEndingSoon: sql<number>`count(*) filter (where ${subscription.status} = 'trialing' and ${subscription.trialEndsAt} > ${nowParam} and ${subscription.trialEndsAt} <= ${trialWindowEndParam})::int`,
+          })
+          .from(subscription);
+      }
+    })(),
     db
       .select({ createdAt: business.createdAt })
       .from(business)
@@ -574,6 +590,23 @@ export async function getPlatformAdminOverviewData() {
   };
 }
 
+async function getDirectorySubscriptionAlerts(now: Date) {
+  const nowParam = now.toISOString();
+  const [row] = await db
+    .select({
+      expiredSubscriptions: sql<number>`count(*) filter (where ${subscription.status} = 'active' and ${subscription.currentPeriodEnd} <= ${nowParam})::int`,
+      pastDue: sql<number>`count(*) filter (where ${subscription.status} = 'past_due')::int`,
+      cancelled: sql<number>`count(*) filter (where ${subscription.status} = 'cancelled')::int`,
+    })
+    .from(subscription);
+
+  return {
+    expiredSubscriptions: Number(row?.expiredSubscriptions ?? 0),
+    pastDue: Number(row?.pastDue ?? 0),
+    cancelled: Number(row?.cancelled ?? 0),
+  };
+}
+
 export async function getPlatformAdminDirectoryData(
   input: PlatformAdminDirectoryInput & { page?: SearchParam },
 ) {
@@ -581,24 +614,20 @@ export async function getPlatformAdminDirectoryData(
   const now = new Date();
   const filters = normalizePlatformAdminDirectoryFilters(input);
   const requestedPage = normalizePageNumber(getFirstSearchParam(input.page));
-  const [{ businesses, directory }, stats] = await Promise.all([
+  const [{ businesses, directory }, alerts] = await Promise.all([
     getPlatformAdminDirectoryRows(filters, {
       page: requestedPage,
       pageSize: PLATFORM_ADMIN_PAGE_SIZE,
       now,
     }),
-    getPlatformAdminStats(now),
+    getDirectorySubscriptionAlerts(now),
   ]);
 
   return {
     filters,
     businesses,
     directory,
-    overview: {
-      expiredSubscriptions: stats.overview.expiredSubscriptions,
-      pastDue: stats.overview.pastDue,
-      cancelled: stats.overview.cancelled,
-    },
+    overview: alerts,
   };
 }
 

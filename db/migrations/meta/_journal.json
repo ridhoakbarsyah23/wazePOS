@@ -225,6 +225,20 @@
       "when": 1791197286850,
       "tag": "0031_faithful_karen_page",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798778300000,
+      "tag": "0032_backfill_sequential_order_ids",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798786549644,
+      "tag": "0033_pricing_trial_per_outlet",
+      "breakpoints": true
     }
   ]
 }

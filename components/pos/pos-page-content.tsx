@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { CheckCircle2, ReceiptText, ShoppingCart } from "lucide-react";
 import { AppHeader } from "@/components/shared/app-header";
 import { PosTerminal } from "@/components/pos/pos-terminal";
-import { SubscriptionLockout } from "@/components/subscription/subscription-lockout";
 import { PageContainer } from "@/components/ui/page-shell";
 import { db } from "@/db";
 import { business, category, inventoryStock, outlet, product, sale } from "@/db/schema";
@@ -25,30 +24,13 @@ export async function PosPageContent({
   if (!membership) redirect("/onboarding");
   const subDetails = getSubscriptionStatusDetails(currentSubscription);
 
-  if (!subDetails.isValid) {
-    if (membership.role === "owner") redirect("/subscription?expired=1");
-    return (
-      <main className="min-h-dvh bg-canvas text-ink">
-        <AppHeader
-          businessName={membership.businessName}
-          userName={session.user.name}
-          role={membership.role}
-          plan={normalizePlan(currentSubscription?.plan)}
-        />
-        <SubscriptionLockout
-          businessName={membership.businessName}
-          role={membership.role}
-          reason={subDetails.message}
-        />
-      </main>
-    );
-  }
-
   const selectedPlan = normalizePlan(currentSubscription?.plan);
+  const allowQrisPayment = hasPlanFeature(selectedPlan, "qrisPayments");
   const allowNonCashPayments = hasPlanFeature(selectedPlan, "allPaymentMethods");
   const canManageInventory = hasPlanFeature(selectedPlan, "inventoryStock");
   const allowSaleItemNotes = hasPlanFeature(selectedPlan, "saleItemNotes");
   const allowDarkMode = hasPlanFeature(selectedPlan, "darkMode");
+  const checkoutDisabledReason = subDetails.isValid ? null : subDetails.message;
   const outlets = await db
     .select({ id: outlet.id, name: outlet.name, slug: outlet.slug })
     .from(outlet)
@@ -115,6 +97,7 @@ export async function PosPageContent({
       activeOutletId={activeOutlet.id}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={selectedPlan}
     >
@@ -158,10 +141,11 @@ export async function PosPageContent({
           outlets={[activeOutlet]}
           initialOutletId={activeOutlet.id}
           allowCustomerLookup={hasPlanFeature(selectedPlan, "customerLookup")}
+          allowQrisPayment={allowQrisPayment}
           allowNonCashPayments={allowNonCashPayments}
           allowInventory={canManageInventory}
           allowSaleItemNotes={allowSaleItemNotes}
-          checkoutDisabledReason={null}
+          checkoutDisabledReason={checkoutDisabledReason}
           receiptSettings={normalizeReceiptSettings(businessRow[0]?.receiptSettings)}
         />
 

@@ -18,7 +18,18 @@ vi.mock("@/server/auth/auth-session", () => ({
 }));
 
 vi.mock("@/shared/billing/plans", () => ({
-  getSubscriptionStatusDetails: () => ({ isValid: true, isTrialing: false, daysRemaining: 0 }),
+  getSubscriptionStatusDetails: (sub: { status?: string; trialEndsAt?: Date } | null) => {
+    const expired = Boolean(sub?.status === "trialing" && sub.trialEndsAt && sub.trialEndsAt.getTime() <= Date.now());
+    return {
+      isValid: !expired,
+      isReadOnly: expired,
+      isTrialing: !expired && sub?.status === "trialing",
+      isActive: sub?.status === "active",
+      isExpired: expired,
+      daysRemaining: 0,
+      message: expired ? "Masa uji coba berakhir." : "Aktif.",
+    };
+  },
   hasPlanFeature: () => false,
 }));
 
@@ -45,5 +56,25 @@ describe("requireDashboardAccess ownerOnly", () => {
 
     await expect(requireDashboardAccess({ rule: "ownerOnly" })).rejects.toThrow("REDIRECT:/pos");
     expect(mocks.redirect).toHaveBeenCalledWith("/pos");
+  });
+
+  it("tetap membuka halaman dalam mode lihat data saat masa uji coba berakhir", async () => {
+    mocks.getWorkspaceContext.mockResolvedValue({
+      membership: { businessId: "business-1", businessName: "Toko", role: "owner" },
+      currentSubscription: {
+        id: "sub-1",
+        plan: "tumbuh",
+        status: "trialing",
+        trialEndsAt: new Date(Date.now() - 86_400_000),
+      },
+    });
+
+    const access = await requireDashboardAccess({ rule: "manageBusiness" });
+    expect(access.ok).toBe(true);
+    if (access.ok) {
+      expect(access.subDetails.isExpired).toBe(true);
+      expect(access.subDetails.isReadOnly).toBe(true);
+    }
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

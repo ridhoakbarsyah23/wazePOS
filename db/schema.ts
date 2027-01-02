@@ -149,14 +149,39 @@ export const subscription = pgTable(
       .references(() => business.id, { onDelete: "cascade" }),
     plan: text("plan").$type<"tumbuh" | "bisnis">().default("tumbuh").notNull(),
     status: text("status").$type<"trialing" | "active" | "past_due" | "cancelled">().default("trialing").notNull(),
+    /** Siklus penagihan paket: bulanan atau tahunan. */
+    billingCycle: text("billing_cycle").$type<"monthly" | "yearly">().default("yearly").notNull(),
+    /** Jumlah gerai yang tercakup dalam langganan (1 untuk Tumbuh, 1..5 untuk Bisnis). */
+    outletQuota: integer("outlet_quota").default(1).notNull(),
+    /** Versi struktur harga & kuota agar pelanggan lama (legacy_v1) tidak terdampak perubahan harga/batas baru. */
+    pricingVersion: text("pricing_version").$type<"legacy_v1" | "v2_2027">().default("v2_2027").notNull(),
+    /** Override batas paket per akun (opsional, untuk grandfathering/negosiasi khusus). */
+    customLimits: jsonb("custom_limits").$type<{
+      maxOutlets?: number;
+      maxStaff?: number;
+      maxProducts?: number;
+      maxCustomers?: number;
+    } | null>(),
+    /** Tanggal mulai masa uji coba per akun (acuan batas maksimal perpanjangan admin 30 hari). */
+    trialStartedAt: timestamp("trial_started_at", { withTimezone: true }).defaultNow().notNull(),
     trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }).notNull(),
+    /** Penanda historis (migrasi 0024); dijaga untuk kompatibilitas mundur. */
     trialReminderSentAt: timestamp("trial_reminder_sent_at", { withTimezone: true }),
+    /** Penanda pengiriman email pengingat H-3 sebelum masa trial berakhir. */
+    trialReminder3dSentAt: timestamp("trial_reminder_3d_sent_at", { withTimezone: true }),
+    /** Penanda pengiriman email pengingat H-1 sebelum masa trial berakhir. */
+    trialReminder1dSentAt: timestamp("trial_reminder_1d_sent_at", { withTimezone: true }),
     currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
     currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
     cancelAtPeriodEnd: boolean("cancel_at_period_end").default(false).notNull(),
     ...timestamps,
   },
-  (table) => [uniqueIndex("subscription_business_id_idx").on(table.businessId)],
+  (table) => [
+    uniqueIndex("subscription_business_id_idx").on(table.businessId),
+    check("subscription_billing_cycle_check", sql`${table.billingCycle} in ('monthly', 'yearly')`),
+    check("subscription_outlet_quota_check", sql`${table.outletQuota} between 1 and 5`),
+    check("subscription_pricing_version_check", sql`${table.pricingVersion} in ('legacy_v1', 'v2_2027')`),
+  ],
 );
 
 export const subscriptionPayment = pgTable(
@@ -166,6 +191,10 @@ export const subscriptionPayment = pgTable(
     businessId: text("business_id").notNull().references(() => business.id, { onDelete: "cascade" }),
     subscriptionId: text("subscription_id").notNull().references(() => subscription.id, { onDelete: "cascade" }),
     plan: text("plan").$type<"tumbuh" | "bisnis">().notNull(),
+    /** Siklus penagihan yang dibayar pada order ini (bulanan atau tahunan). */
+    billingCycle: text("billing_cycle").$type<"monthly" | "yearly">().default("yearly").notNull(),
+    /** Jumlah gerai yang dibayar pada order ini (1..5). */
+    outletCount: integer("outlet_count").default(1).notNull(),
     amount: integer("amount").notNull(),
     currency: text("currency").default("IDR").notNull(),
     provider: text("provider").default("bank_transfer").notNull(),
@@ -200,6 +229,8 @@ export const subscriptionPayment = pgTable(
     uniqueIndex("subscription_payment_pending_subscription_idx")
       .on(table.subscriptionId)
       .where(sql`${table.status} = 'pending'`),
+    check("subscription_payment_billing_cycle_check", sql`${table.billingCycle} in ('monthly', 'yearly')`),
+    check("subscription_payment_outlet_count_check", sql`${table.outletCount} between 1 and 5`),
   ],
 );
 
@@ -220,10 +251,11 @@ export const platformAdminAuditLog = pgTable(
         | "business_follow_up_created"
         | "payment_verified"
         | "payment_disbursed"
+        | "trial_extended"
       >()
       .notNull(),
     entityType: text("entity_type")
-      .$type<"business" | "business_directory" | "subscription_directory" | "payment_directory" | "payment">()
+      .$type<"business" | "business_directory" | "subscription" | "subscription_directory" | "payment_directory" | "payment">()
       .notNull(),
     entityId: text("entity_id"),
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),

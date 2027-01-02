@@ -115,9 +115,7 @@ export function GoogleSsoButton({
       {showEmailDivider && (
         <div className="flex min-w-0 items-center gap-3" aria-hidden="true">
           <span className="h-px min-w-0 flex-1 bg-[#e4ebe7]" />
-          <span className="auth-mono shrink-0 text-[10px] font-bold uppercase tracking-[0.12em] text-[#7a8a82]">
-            atau dengan email
-          </span>
+          <span className="shrink-0 text-[11px] font-semibold text-[#7a8a82]">atau</span>
           <span className="h-px min-w-0 flex-1 bg-[#e4ebe7]" />
         </div>
       )}

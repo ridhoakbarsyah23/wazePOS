@@ -1,3 +1,5 @@
+import { NavigationProcessingOverlay } from "@/components/shared/navigation-processing-overlay";
+
 type RouteLoadingProps = {
   label: string;
   variant: "pos" | "reports" | "management" | "inventory";
@@ -94,11 +96,11 @@ function ContentSkeleton({ variant }: Pick<RouteLoadingProps, "variant">) {
 export function RouteLoading({ label, variant }: RouteLoadingProps) {
   return (
     <main
-      className="flex min-h-dvh bg-canvas text-ink"
+      className="relative flex min-h-dvh bg-canvas text-ink"
       aria-busy="true"
       aria-live="polite"
     >
-      <span className="sr-only">Memuat halaman {label}...</span>
+      <span className="sr-only">Sedang memproses data halaman {label}...</span>
       <div className="flex w-full animate-pulse">
         <SidebarSkeleton />
         <div className="min-w-0 flex-1">
@@ -111,6 +113,12 @@ export function RouteLoading({ label, variant }: RouteLoadingProps) {
           </section>
         </div>
       </div>
+      <NavigationProcessingOverlay
+        visible
+        targetLabel={label}
+        withSidebarOffset
+        portal={false}
+      />
     </main>
   );
 }

@@ -13,11 +13,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   // dibungkus Suspense agar halaman tetap bisa di-prerender saat build.
   return (
     <AuthPageShell
-      eyebrow="Selamat datang kembali"
       title="Masuk ke wazePOS"
-      description="Gunakan Google atau email dan kata sandi akun Anda."
+      description="Masuk ke akun usaha Anda."
       footerText="Belum punya akun?"
-      footerLinkLabel="Daftar sekarang"
+      footerLinkLabel="Daftar"
       footerHref="/register"
     >
       <Suspense

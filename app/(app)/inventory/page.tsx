@@ -218,6 +218,7 @@ export default async function InventoryPage({
       activeOutletId={selectedOutletId}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={normalizePlan(currentSubscription?.plan)}
     >

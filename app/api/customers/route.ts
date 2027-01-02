@@ -7,7 +7,7 @@ import { customer, sale } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
 import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
-import { getMaxCustomers } from "@/shared/billing/plans";
+import { getEffectivePlanLimits } from "@/shared/billing/plans";
 import { customerSchema } from "@/shared/validation/customer";
 
 export async function GET(request: Request) {
@@ -16,11 +16,6 @@ export async function GET(request: Request) {
 
   const membership = await getMembership(session.user.id);
   if (!membership) return NextResponse.json({ message: "Profil tidak ditemukan." }, { status: 403 });
-
-  const expiredResponse = requireActiveSubscriptionResponse(
-    await getBusinessSubscription(membership.businessId),
-  );
-  if (expiredResponse) return expiredResponse;
 
   const query = new URL(request.url).searchParams.get("q")?.trim().slice(0, 80) ?? "";
 
@@ -89,7 +84,7 @@ export async function POST(request: Request) {
   const expiredResponse = requireActiveSubscriptionResponse(currentSubscription);
   if (expiredResponse) return expiredResponse;
 
-  const maxCustomers = getMaxCustomers(currentSubscription?.plan);
+  const maxCustomers = getEffectivePlanLimits(currentSubscription).maxCustomers;
   if (maxCustomers < 9999) {
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)::int` })

@@ -24,7 +24,7 @@ export function getPlanWhatsAppUrl(planId: PlanId) {
   const plan = plans[planId];
   const message =
     planId === "bisnis"
-      ? `Halo tim wazePOS, saya tertarik dengan paket ${plan.name} untuk usaha saya. Boleh info penawaran harga terbaik dan promonya?`
-      : `Halo tim wazePOS, saya tertarik dengan paket ${plan.name}. Boleh info harga spesial UMKM dan promo terbarunya?`;
+      ? `Halo tim wazePOS, saya tertarik dengan paket ${plan.name} dan ingin konsultasi kebutuhan gerai saya.`
+      : `Halo tim wazePOS, saya tertarik dengan paket ${plan.name} dan ingin konsultasi sebelum berlangganan.`;
   return `https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(message)}`;
 }

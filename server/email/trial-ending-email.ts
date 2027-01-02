@@ -1,8 +1,12 @@
+export type TrialReminderStageKey = "3d" | "1d";
+
 type TrialEndingEmailInput = {
   recipient: string;
   recipientName?: string | null;
   businessName: string;
   trialEndsAt: Date;
+  /** Tahap pengingat: H-3 (`3d`) atau H-1 (`1d`). Default: `1d`. */
+  reminderStage?: TrialReminderStageKey;
   /** Tautan absolut ke halaman langganan; null bila NEXT_PUBLIC_SITE_URL tidak tersedia. */
   upgradeUrl: string | null;
   idempotencyKey?: string;
@@ -89,7 +93,15 @@ export function getTrialReminderSubject(trialEndsAt: Date, now = new Date()): st
 }
 
 export async function sendTrialEndingEmail(
-  { recipient, recipientName, businessName, trialEndsAt, upgradeUrl, idempotencyKey }: TrialEndingEmailInput,
+  {
+    recipient,
+    recipientName,
+    businessName,
+    trialEndsAt,
+    reminderStage = "1d",
+    upgradeUrl,
+    idempotencyKey,
+  }: TrialEndingEmailInput,
   options: SendTrialEndingEmailOptions = {},
 ): Promise<{ messageId: string | null }> {
   const config = options.config ?? getTrialReminderEmailConfig();
@@ -128,13 +140,15 @@ export async function sendTrialEndingEmail(
       to: [recipient],
       // Payload harus stabil ketika permintaan yang sama dicoba ulang oleh cron.
       subject: idempotencyKey
-        ? "Trial wazePOS tersisa maksimal 1 hari — aktifkan paketmu"
+        ? reminderStage === "3d"
+          ? "Trial wazePOS tersisa 3 hari lagi — aktifkan paketmu"
+          : "Trial wazePOS tersisa maksimal 1 hari — aktifkan paketmu"
         : getTrialReminderSubject(trialEndsAt, now),
       text: [
         `Halo ${recipientName?.trim() || "Pengguna wazePOS"},`,
         "",
         `Masa trial untuk ${businessName.trim() || "bisnis Anda"} akan berakhir pada ${formatTrialEndDate(trialEndsAt)} pukul ${formatTrialEndTime(trialEndsAt)} WIB.`,
-        "Setelah trial berakhir, akses fitur aplikasi akan terkunci sampai paket diaktifkan.",
+        "Setelah trial berakhir, data Anda tetap dapat dilihat, namun transaksi baru akan dikunci sampai paket diaktifkan.",
         ctaText,
         "",
         "Tim wazePOS",
@@ -144,9 +158,9 @@ export async function sendTrialEndingEmail(
           <p>Halo ${safeName},</p>
           <p>Masa trial untuk <strong>${safeBusinessName}</strong> akan berakhir pada:</p>
           <p style="font-size:15px"><strong>${safeDate}</strong> pukul <strong>${safeTime} WIB</strong></p>
-          <p>Setelah trial berakhir, akses fitur aplikasi akan terkunci sampai paket diaktifkan. Data transaksi dan stok Anda tetap aman.</p>
+          <p>Setelah trial berakhir, data transaksi dan produk Anda tetap dapat dilihat, namun transaksi baru akan dikunci sampai paket diaktifkan.</p>
           ${ctaHtml}
-          <p style="font-size:13px;color:#627069">Email ini dikirim otomatis; Anda hanya menerimanya satu kali per masa trial.</p>
+          <p style="font-size:13px;color:#627069">Email ini dikirim otomatis sebagai pengingat ${reminderStage === "3d" ? "H-3" : "H-1"} sebelum masa trial berakhir.</p>
           <p style="font-size:13px;color:#627069">Tim wazePOS</p>
         </div>
       `.trim(),

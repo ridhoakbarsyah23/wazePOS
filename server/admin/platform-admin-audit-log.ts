@@ -30,6 +30,7 @@ const auditActions: readonly string[] = [
   "payment_export",
   "payment_verified",
   "payment_disbursed",
+  "trial_extended",
 ];
 
 function getFirst(value: SearchParam): string | undefined {
@@ -61,12 +62,14 @@ export async function getPlatformAdminAuditData(input: PlatformAdminAuditInput =
       eq(
         platformAdminAuditLog.action,
         filters.action as
+          | "business_follow_up_created"
           | "business_detail_view"
           | "business_export"
           | "subscription_export"
           | "payment_export"
           | "payment_verified"
-          | "payment_disbursed",
+          | "payment_disbursed"
+          | "trial_extended",
       ),
     );
   if (filters.query) {

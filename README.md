@@ -391,7 +391,7 @@ Response yang sehat memiliki `"ok": true`, database terhubung, tabel auth/bisnis
 - Pendaftar manual (nama, email, kata sandi + konfirmasi) menerima kode OTP 6 digit via email (plugin `emailOTP` better-auth, tabel `verification` existing, berlaku 10 menit) dan wajib verifikasi di `/verify-email` sebelum onboarding. Waktu persetujuan privasi dicatat di `user.privacy_accepted_at` (migrasi `0028`).
 - Pendaftar Google melewati OTP (email sudah diverifikasi Google) tetapi tetap wajib mencentang privasi — di form register untuk mengaktifkan tombol SSO, dan di form onboarding yang mencatat `privacy_accepted_at` dalam transaksi yang sama dengan pembuatan usaha.
 - Login email yang belum verifikasi ditolak server (`403 EMAIL_NOT_VERIFIED`) dan diarahkan ke `/verify-email`; guard `emailVerified` juga ada di halaman `/onboarding`, `POST /api/onboarding`, `/auth/continue`, dan `requireDashboardAccess`.
-- Onboarding membuat bisnis, membership dengan role `owner`, gerai pertama, dan subscription trial 7 hari (`TRIAL_DURATION_DAYS` di `shared/billing/plans.ts`) untuk paket yang dipilih — semuanya dalam satu transaksi database.
+- Onboarding membuat bisnis, membership dengan role `owner`, gerai pertama, dan subscription trial 14 hari (`TRIAL_DURATION_DAYS` di `shared/billing/plans.ts`) untuk paket yang dipilih — semuanya dalam satu transaksi database.
 - Pengguna yang belum menyelesaikan onboarding diarahkan dari `/dashboard` ke `/onboarding`.
 - `proxy.ts` melakukan pemeriksaan cookie awal, sedangkan session dan membership tetap diverifikasi ulang di server sebelum data dashboard dibaca.
 

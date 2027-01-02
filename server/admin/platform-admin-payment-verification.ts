@@ -9,6 +9,14 @@ import {
   getSubscriptionUrl,
   sendPaymentVerificationEmail,
 } from "@/server/email/payment-verification-email";
+import {
+  addBillingCyclePeriod,
+  CURRENT_PRICING_VERSION,
+  LEGACY_PRICING_VERSION,
+  legacyPlans,
+  normalizeBillingCycle,
+  normalizeOutletCount,
+} from "@/shared/billing/plans";
 import type { VerifyBankTransferInput } from "@/shared/validation/subscription";
 
 export type VerifyBankTransferResult =
@@ -131,8 +139,11 @@ export async function verifyBankTransferPayment(
     return { ok: true, status: "failed", emailSent: email.emailSent, emailSkipped: email.emailSkipped };
   }
 
-  const periodEnd = new Date(now);
-  periodEnd.setUTCFullYear(periodEnd.getUTCFullYear() + 1);
+  const billingCycle = normalizeBillingCycle(payment.billingCycle);
+  const outletQuota = normalizeOutletCount(payment.plan, payment.outletCount);
+  const periodEnd = addBillingCyclePeriod(now, billingCycle);
+  const isLegacyYearlyPayment =
+    billingCycle === "yearly" && payment.amount === legacyPlans[payment.plan].annualPrice;
 
   const activated = await db.transaction(async (tx) => {
     const [updatedPayment] = await tx
@@ -159,6 +170,9 @@ export async function verifyBankTransferPayment(
       .update(subscription)
       .set({
         plan: payment.plan,
+        billingCycle,
+        outletQuota: isLegacyYearlyPayment && payment.plan === "bisnis" ? 5 : outletQuota,
+        pricingVersion: isLegacyYearlyPayment ? LEGACY_PRICING_VERSION : CURRENT_PRICING_VERSION,
         status: "active",
         currentPeriodStart: now,
         currentPeriodEnd: periodEnd,

@@ -7,12 +7,11 @@ import { outlet } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import {
   canManageBusiness,
-  getBusinessSubscription,
   getMembership,
   getWorkspaceContext,
 } from "@/server/auth/auth-session";
 import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
-import { getPlanConfig, hasPlanFeature } from "@/shared/billing/plans";
+import { getEffectivePlanLimits, getPlanConfig, hasPlanFeature } from "@/shared/billing/plans";
 import { createUniqueOutletSlug } from "@/shared/outlet-slug";
 import { outletSchema } from "@/shared/validation/catalog";
 
@@ -22,11 +21,6 @@ export async function GET() {
 
   const membership = await getMembership(session.user.id);
   if (!membership) return NextResponse.json({ message: "Profil tidak ditemukan." }, { status: 403 });
-
-  const expiredResponse = requireActiveSubscriptionResponse(
-    await getBusinessSubscription(membership.businessId),
-  );
-  if (expiredResponse) return expiredResponse;
 
   const outlets = await db
     .select({
@@ -80,9 +74,17 @@ export async function POST(request: Request) {
       .from(outlet)
       .where(eq(outlet.businessId, membership.businessId));
     const plan = getPlanConfig(context.currentSubscription?.plan);
-    if (existingOutlets.length >= plan.limits.maxOutlets) {
+    const effectiveLimits = getEffectivePlanLimits(context.currentSubscription);
+    if (existingOutlets.length >= effectiveLimits.maxOutlets) {
+      const upgradeHint =
+        effectiveLimits.maxOutlets < plan.limits.maxOutlets
+          ? " Tambah kuota gerai pada menu Langganan untuk membuka gerai baru."
+          : "";
       return NextResponse.json(
-        { message: `Batas ${plan.limits.maxOutlets} gerai pada ${plan.name} telah tercapai.`, code: "PLAN_LIMIT_REACHED" },
+        {
+          message: `Batas ${effectiveLimits.maxOutlets} gerai pada ${plan.name} telah tercapai.${upgradeHint}`,
+          code: "PLAN_LIMIT_REACHED",
+        },
         { status: 409 },
       );
     }

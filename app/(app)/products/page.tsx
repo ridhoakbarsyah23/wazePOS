@@ -53,6 +53,7 @@ export default async function ProductsPage({
       userName={session.user.name}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={normalizePlan(currentSubscription?.plan)}
     >

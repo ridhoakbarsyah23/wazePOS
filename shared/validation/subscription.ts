@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { planIds } from "@/shared/billing/plans";
+import { billingCycles, MAX_BISNIS_OUTLETS, planIds } from "@/shared/billing/plans";
 
 export const changeTrialPlanSchema = z.object({
   plan: z.enum(planIds, { error: "Pilih paket wazePOS yang tersedia." }),
@@ -7,7 +7,24 @@ export const changeTrialPlanSchema = z.object({
 
 export const createBankTransferOrderSchema = z.object({
   plan: z.enum(planIds, { error: "Pilih paket wazePOS yang tersedia." }),
+  billingCycle: z.enum(billingCycles, { error: "Pilih siklus penagihan bulanan atau tahunan." }).default("yearly"),
+  outletCount: z.coerce
+    .number({ error: "Jumlah gerai harus berupa angka." })
+    .int("Jumlah gerai harus berupa bilangan bulat.")
+    .min(1, "Minimal 1 gerai.")
+    .max(MAX_BISNIS_OUTLETS, `Maksimal ${MAX_BISNIS_OUTLETS} gerai.`)
+    .default(1),
 });
+
+export const cancelSubscriptionPaymentSchema = z.object({
+  paymentId: z
+    .string({ error: "ID pembayaran wajib diisi." })
+    .trim()
+    .min(1, { error: "ID pembayaran tidak valid." })
+    .max(120, { error: "ID pembayaran tidak valid." }),
+});
+
+export type CancelSubscriptionPaymentInput = z.infer<typeof cancelSubscriptionPaymentSchema>;
 
 export const uploadTransferProofSchema = z.object({
   paymentId: z.string().min(1, { error: "ID pembayaran tidak valid." }).max(120),

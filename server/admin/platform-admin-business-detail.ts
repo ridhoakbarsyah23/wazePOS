@@ -59,6 +59,7 @@ export async function getPlatformAdminBusinessDetail(
       ownerEmail: ownerRows.email,
       plan: subscription.plan,
       subscriptionStatus: subscription.status,
+      trialStartedAt: subscription.trialStartedAt,
       trialEndsAt: subscription.trialEndsAt,
       currentPeriodEnd: subscription.currentPeriodEnd,
     })
@@ -175,6 +176,7 @@ export async function getPlatformAdminBusinessDetail(
     ownerEmail: row.ownerEmail,
     plan: row.plan,
     subscriptionStatus: row.subscriptionStatus,
+    trialStartedAt: row.trialStartedAt,
     trialEndsAt: row.trialEndsAt,
     currentPeriodEnd: row.currentPeriodEnd,
     memberCount: Number(memberCountRows[0]?.value ?? 0),

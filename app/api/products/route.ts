@@ -7,7 +7,7 @@ import { category, inventoryStock, outlet, product, stockMovement } from "@/db/s
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getWorkspaceContext } from "@/server/auth/auth-session";
 import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
-import { getPlanLimits, hasPlanFeature, normalizePlan, plans } from "@/shared/billing/plans";
+import { getEffectivePlanLimits, hasPlanFeature, normalizePlan, plans } from "@/shared/billing/plans";
 import { isUniqueConstraintViolation } from "@/shared/product-errors";
 import { productSchema } from "@/shared/validation/catalog";
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   const expiredResponse = requireActiveSubscriptionResponse(context.currentSubscription);
   if (expiredResponse) return expiredResponse;
 
-  const planLimits = getPlanLimits(context.currentSubscription?.plan);
+  const planLimits = getEffectivePlanLimits(context.currentSubscription);
   if (planLimits.maxProducts < 9999) {
     const [activeProductCount] = await db
       .select({ count: count() })

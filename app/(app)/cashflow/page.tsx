@@ -182,6 +182,7 @@ export default async function CashflowPage({
       activeOutletId={activeOutlet?.id ?? "all"}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={selectedPlan}
     >

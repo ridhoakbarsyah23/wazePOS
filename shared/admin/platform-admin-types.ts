@@ -32,6 +32,7 @@ export type PlatformAdminBusiness = {
   ownerEmail: string | null;
   plan: "tumbuh" | "bisnis" | null;
   subscriptionStatus: "trialing" | "active" | "past_due" | "cancelled" | null;
+  trialStartedAt?: Date | string | null;
   trialEndsAt: Date | string | null;
   currentPeriodEnd: Date | string | null;
   memberCount: number;

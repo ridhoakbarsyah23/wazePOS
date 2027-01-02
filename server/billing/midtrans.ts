@@ -1,7 +1,13 @@
 import "server-only";
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import { plans, type PlanId } from "@/shared/billing/plans";
+import {
+  normalizeBillingCycle,
+  normalizeOutletCount,
+  plans,
+  type BillingCycle,
+  type PlanId,
+} from "@/shared/billing/plans";
 
 export type MidtransConfig = {
   serverKey: string;
@@ -14,6 +20,8 @@ export type MidtransConfig = {
 export type MidtransSnapTransactionInput = {
   orderId: string;
   plan: PlanId;
+  billingCycle?: BillingCycle;
+  outletCount?: number;
   amount: number;
   customerName: string;
   customerEmail: string;
@@ -125,7 +133,11 @@ export async function createMidtransSnapTransaction(
   const siteUrl = normalizeSiteUrl(input.siteUrl);
   const encodedOrderId = encodeURIComponent(input.orderId);
   const planName = plans[input.plan].name;
-  const itemName = `${planName} (1 Tahun)`.slice(0, 50);
+  const billingCycle = normalizeBillingCycle(input.billingCycle);
+  const outletCount = normalizeOutletCount(input.plan, input.outletCount ?? 1);
+  const cycleLabel = billingCycle === "monthly" ? "1 Bulan" : "1 Tahun";
+  const outletLabel = input.plan === "bisnis" ? ` · ${outletCount} Gerai` : "";
+  const itemName = `${planName}${outletLabel} (${cycleLabel})`.slice(0, 50);
 
   const response = await fetcher(`${config.snapBaseUrl}/snap/v1/transactions`, {
     method: "POST",

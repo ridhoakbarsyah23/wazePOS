@@ -118,6 +118,7 @@ export async function POST(request: Request) {
     );
   }
 
+  const allowsQrisPayment = hasPlanFeature(currentSubscription?.plan, "qrisPayments");
   const allowsAllPayments = hasPlanFeature(currentSubscription?.plan, "allPaymentMethods");
   const canManageInventory = hasPlanFeature(currentSubscription?.plan, "inventoryStock");
   const allowsSaleItemNotes = hasPlanFeature(currentSubscription?.plan, "saleItemNotes");
@@ -125,11 +126,11 @@ export async function POST(request: Request) {
   if ((parsed.data.paymentMethod === "debit" || parsed.data.paymentMethod === "credit") && !allowsAllPayments) {
     return NextResponse.json({ message: "Seluruh metode pembayaran (Kartu Debit & Kredit EDC) tersedia pada wazePOS Bisnis.", code: "PLAN_FEATURE_REQUIRED" }, { status: 403 });
   }
-  if (parsed.data.paymentMethod === "qris") {
+  if (parsed.data.paymentMethod === "qris" && !allowsQrisPayment) {
     return NextResponse.json(
       {
-        message: "Pembayaran QRIS belum tersedia sampai integrasi penyedia pembayaran resmi selesai.",
-        code: "PAYMENT_METHOD_UNAVAILABLE",
+        message: "Pembayaran QRIS tidak tersedia pada paket Anda.",
+        code: "PLAN_FEATURE_REQUIRED",
       },
       { status: 403 },
     );
