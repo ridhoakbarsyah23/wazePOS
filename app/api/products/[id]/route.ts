@@ -7,7 +7,7 @@ import { category, inventoryStock, outlet, product } from "@/db/schema";
 import { auth } from "@/server/auth/auth";
 import { canManageBusiness, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
 import { requireActiveSubscriptionResponse } from "@/server/billing/subscription-guard";
-import { getPlanLimits, hasPlanFeature, normalizePlan, plans } from "@/shared/billing/plans";
+import { getEffectivePlanLimits, hasPlanFeature, normalizePlan, plans } from "@/shared/billing/plans";
 import { isUniqueConstraintViolation } from "@/shared/product-errors";
 import { productDeleteSchema, productUpdateSchema } from "@/shared/validation/catalog";
 
@@ -48,7 +48,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!currentProduct) return NextResponse.json({ message: "Produk tidak ditemukan." }, { status: 404 });
 
   if (currentProduct.isActive === false && parsed.data.isActive) {
-    const planLimits = getPlanLimits(subscription?.plan);
+    const planLimits = getEffectivePlanLimits(subscription);
     if (planLimits.maxProducts < 9999) {
       const [activeProductCount] = await db
         .select({ count: count() })

@@ -9,7 +9,7 @@ import { auth } from "@/server/auth/auth";
 import { canManageStaff, getBusinessSubscription, getMembership } from "@/server/auth/auth-session";
 import { isPlatformAdminEmail } from "@/shared/admin/platform-admin-access";
 import {
-  getPlanLimits,
+  getEffectivePlanLimits,
   getSubscriptionStatusDetails,
   hasPlanFeature,
   normalizePlan,
@@ -28,13 +28,6 @@ export async function GET() {
   }
 
   const subscription = await getBusinessSubscription(membership.businessId);
-  const subDetails = getSubscriptionStatusDetails(subscription);
-  if (!subDetails.isValid) {
-    return NextResponse.json(
-      { message: subDetails.message, code: "SUBSCRIPTION_EXPIRED" },
-      { status: 403 },
-    );
-  }
   if (!hasPlanFeature(subscription?.plan, "staffManagement")) {
     return NextResponse.json(
       { message: "Manajemen karyawan tidak tersedia pada paket Anda.", code: "PLAN_FEATURE_REQUIRED" },
@@ -86,7 +79,7 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
-  const planLimits = getPlanLimits(subscription?.plan);
+  const planLimits = getEffectivePlanLimits(subscription);
   const planName = plans[normalizePlan(subscription?.plan)].name;
 
   const [staffCountResult] = await db

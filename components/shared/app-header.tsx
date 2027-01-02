@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   ArrowRight,
   BarChart3,
   Boxes,
@@ -39,6 +40,8 @@ export type AppHeaderProps = {
   activeOutletId?: string;
   role?: "owner" | "admin" | "cashier";
   trialDaysRemaining?: number | null;
+  /** Bila diisi, tampilkan banner mode lihat data (trial/langganan berakhir, transaksi baru terkunci). */
+  subscriptionExpiredMessage?: string | null;
   allowDarkMode?: boolean;
   plan?: string;
   children?: React.ReactNode;
@@ -204,10 +207,10 @@ function SidebarNavLinks({
     .filter((group) => group.items.length > 0);
 
   return (
-    <nav className="space-y-5 px-3 py-4" aria-label="Navigasi Menu">
+    <nav className="space-y-2.5 px-2.5 py-2.5" aria-label="Navigasi Menu">
       {groupedSections.map((section) => (
-        <div key={section.key} className="space-y-1">
-          <p className="m-0 px-3 pb-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#7ab59c]">
+        <div key={section.key} className="space-y-0.5">
+          <p className="m-0 px-2.5 pb-0.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#7ab59c]">
             {section.label}
           </p>
           <div className="space-y-0.5">
@@ -238,17 +241,17 @@ function SidebarNavLinks({
                   }}
                   aria-current={isActive ? "page" : undefined}
                   aria-busy={isPendingNav || undefined}
-                  className={`group relative flex items-center justify-between rounded-xl px-2.5 py-2 text-[13px] font-bold transition-all duration-150 ${
+                  className={`group relative flex items-center justify-between rounded-lg px-2 py-1.5 text-[12.5px] font-bold transition-all duration-150 ${
                     isActive
-                      ? "bg-white text-[#073d2f] shadow-[0_6px_18px_rgba(0,0,0,0.2)] dark:bg-[#198760] dark:text-white"
+                      ? "bg-white text-[#073d2f] shadow-[0_4px_14px_rgba(0,0,0,0.18)] dark:bg-[#198760] dark:text-white"
                       : isPendingNav
                         ? "bg-white/16 text-white ring-1 ring-[#62d6a5]/60"
                         : "text-[#d2ebe0] hover:bg-white/10 hover:text-white"
                   }`}
                 >
-                  <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className={`grid size-7 shrink-0 place-items-center rounded-lg transition-colors duration-150 ${
+                      className={`grid size-6 shrink-0 place-items-center rounded-md transition-colors duration-150 ${
                         isActive
                           ? "bg-[#eaf7f0] text-[#147554] dark:bg-white/18 dark:text-white"
                           : isPendingNav
@@ -257,9 +260,9 @@ function SidebarNavLinks({
                       }`}
                     >
                       {isPendingNav ? (
-                        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+                        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
                       ) : (
-                        <Icon className="size-4" />
+                        <Icon className="size-3.5" />
                       )}
                     </span>
                     <span className="truncate">{item.label}</span>
@@ -271,7 +274,7 @@ function SidebarNavLinks({
                     </span>
                   ) : item.badge ? (
                     <span
-                      className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
+                      className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wider ${
                         isActive
                           ? "bg-[#eaf7f0] text-[#106348] dark:bg-white/18 dark:text-white"
                           : "border border-white/15 bg-white/10 text-[#a8ebd0]"
@@ -298,6 +301,7 @@ export function AppHeader({
   activeOutletId,
   role = "owner",
   trialDaysRemaining,
+  subscriptionExpiredMessage,
   allowDarkMode = false,
   plan,
   children,
@@ -463,20 +467,20 @@ export function AppHeader({
       {/* 1. DESKTOP SIGNATURE DARK-EMERALD SIDEBAR RAIL (>= 1024px) */}
       <aside className="z-40 hidden border-r border-white/10 bg-[radial-gradient(260px_200px_at_0%_0%,rgba(98,214,165,0.18),transparent_72%),linear-gradient(180deg,var(--rail-bg)_0%,var(--rail-bg-deep)_100%)] text-[var(--rail-ink)] lg:fixed lg:inset-y-0 lg:flex lg:w-[264px] lg:flex-col">
         {/* Brand Header */}
-        <div className="border-b border-white/10 px-4 py-4">
+        <div className="border-b border-white/10 px-3.5 py-2.5">
           <Link
             href={homeHref}
             className="flex items-center gap-2.5 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#62d6a5]/50"
             aria-label="Beranda wazePOS"
           >
-            <span className="relative size-9 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white shadow-sm">
-              <Image src="/logo.png" alt="Logo wazePOS" fill sizes="36px" className="object-cover" />
+            <span className="relative size-8 shrink-0 overflow-hidden rounded-lg border border-white/20 bg-white shadow-sm">
+              <Image src="/logo.png" alt="Logo wazePOS" fill sizes="32px" className="object-cover" />
             </span>
             <div className="min-w-0">
-              <span className="block text-[18px] font-extrabold leading-tight tracking-[-0.03em] text-white">
+              <span className="block text-[17px] font-extrabold leading-tight tracking-[-0.03em] text-white">
                 waze<span className="text-[#72e5b2]">POS</span>
               </span>
-              <span className="block truncate text-xs font-semibold text-[#b6d6c7]">
+              <span className="block truncate text-[11px] font-semibold text-[#b6d6c7]">
                 {businessName}
               </span>
             </div>
@@ -484,10 +488,10 @@ export function AppHeader({
 
           {/* Outlet Switcher inside Dark Rail */}
           {outlets.length > 1 && (
-            <div className="mt-3.5">
+            <div className="mt-2.5">
               <label
                 htmlFor="sidebar-outlet-switcher"
-                className="mb-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#8bc9ae]"
+                className="mb-1 flex items-center gap-1.5 font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-[#8bc9ae]"
               >
                 <Store className="size-3 text-[#72e5b2]" aria-hidden="true" /> Gerai Aktif
               </label>
@@ -496,7 +500,7 @@ export function AppHeader({
                   id="sidebar-outlet-switcher"
                   value={activeOutletId ?? "all"}
                   onChange={(e) => changeOutlet(e.target.value)}
-                  className="h-9 w-full cursor-pointer appearance-none rounded-xl border border-white/15 bg-white/10 pl-3 pr-8 text-xs font-bold text-white outline-none transition hover:border-white/30 focus:border-[#72e5b2] focus:bg-white/14"
+                  className="h-8 w-full cursor-pointer appearance-none rounded-lg border border-white/15 bg-white/10 pl-2.5 pr-7 text-xs font-bold text-white outline-none transition hover:border-white/30 focus:border-[#72e5b2] focus:bg-white/14"
                 >
                   <option value="all" className="bg-[#083f30] text-white">
                     Semua Gerai
@@ -509,15 +513,15 @@ export function AppHeader({
                 </select>
                 <ChevronDown
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#b6d6c7]"
+                  className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-[#b6d6c7]"
                 />
               </div>
             </div>
           )}
         </div>
 
-        {/* Scrollable Nav Area */}
-        <div className="flex-1 overflow-y-auto">
+        {/* Scrollable Nav Area (compact so standard desktop viewports need no scroll; scrollbar hidden if very short) */}
+        <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <SidebarNavLinks
             visibleNav={visibleNav}
             pathname={pathname}
@@ -530,24 +534,22 @@ export function AppHeader({
 
           {/* Trial Alert Card in Desktop Rail */}
           {typeof trialDaysRemaining === "number" && trialDaysRemaining > 0 && (
-            <div className="mx-3 mb-3 mt-1 rounded-xl border border-amber-300/25 bg-amber-400/12 p-3 text-amber-100">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-200">
-                <span className="size-2 rounded-full bg-amber-300" aria-hidden="true" />
-                <span>Masa Uji Coba Trial</span>
+            <div className="mx-2.5 mb-2 rounded-lg border border-amber-300/25 bg-amber-400/12 px-2.5 py-2 text-amber-100">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-amber-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-1.5 rounded-full bg-amber-300" aria-hidden="true" />
+                  Trial · sisa {trialDaysRemaining} hari
+                </span>
+                {role === "owner" && (
+                  <Link
+                    href="/subscription"
+                    className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-amber-200 underline-offset-2 hover:underline"
+                  >
+                    <span>Pilih</span>
+                    <ArrowRight className="size-3" />
+                  </Link>
+                )}
               </div>
-              <p className="m-0 mt-1 text-xs leading-relaxed text-amber-100/90">
-                Tersisa <strong>{trialDaysRemaining} hari lagi</strong>. Aktifkan paket untuk
-                operasional tanpa jeda.
-              </p>
-              {role === "owner" && (
-                <Link
-                  href="/subscription"
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-extrabold text-amber-200 underline-offset-2 hover:underline"
-                >
-                  <span>Pilih Paket</span>
-                  <ArrowRight className="size-3" />
-                </Link>
-              )}
             </div>
           )}
         </div>
@@ -690,7 +692,7 @@ export function AppHeader({
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <SidebarNavLinks
                 visibleNav={visibleNav}
                 pathname={pathname}
@@ -786,6 +788,36 @@ export function AppHeader({
             </Link>
           </div>
         </div>
+
+        {subscriptionExpiredMessage && !pathname.startsWith("/subscription") && (
+          <div
+            role="status"
+            className="border-b border-warning-border bg-warning-soft px-4 py-3 text-warning lg:px-8"
+          >
+            <div className="mx-auto flex max-w-7xl flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5 text-xs leading-relaxed">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="m-0 font-extrabold">
+                    Mode lihat data — masa uji coba atau langganan telah berakhir
+                  </p>
+                  <p className="m-0 mt-0.5 opacity-90">
+                    {subscriptionExpiredMessage}{" "}
+                    {role !== "owner" &&
+                      "Hubungi Pemilik Usaha untuk mengaktifkan paket agar transaksi baru dapat dilanjutkan."}
+                  </p>
+                </div>
+              </div>
+              {role === "owner" && (
+                <Button asChild size="sm" className="h-8 shrink-0 rounded-lg px-3.5 text-xs">
+                  <Link href="/subscription">
+                    Aktifkan Paket <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {children}
       </div>

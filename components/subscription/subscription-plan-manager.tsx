@@ -10,7 +10,10 @@ import {
   Crown,
   ExternalLink,
   LoaderCircle,
+  Minus,
+  Plus,
   RefreshCw,
+  Store,
   UploadCloud,
   XCircle,
   Zap,
@@ -23,37 +26,26 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SenderBankCombobox } from "@/components/subscription/sender-bank-combobox";
 import type { BankTransferDestination } from "@/shared/billing/bank-transfer";
-import { planIds, plans, type PlanId } from "@/shared/billing/plans";
-
-const includedFeatures: Record<PlanId, string[]> = {
-  tumbuh: [
-    "Maksimal 1 Gerai Toko",
-    "Maksimal 2 Akun Staf (termasuk Owner)",
-    "Hingga 100 Produk Aktif",
-    "Pembayaran Kasir Tunai",
-    "Cetak struk kasir standar 58 mm / 80 mm",
-    "Kelola hingga 200 pelanggan + member di kasir",
-  ],
-  bisnis: [
-    "Pembayaran Tunai, Kartu Debit & Kredit EDC",
-    "Arus Kas uang masuk & keluar (realtime)",
-    "Manajemen stok & peringatan stok menipis",
-    "Catatan per item di struk",
-    "Hingga 5 Gerai / Multi-Cabang",
-    "Akun Staf Kasir & Admin Tanpa Batas",
-    "Katalog Produk Tanpa Batas",
-    "Ekspor Laporan Penjualan (Excel / CSV)",
-    "Kustomisasi pengaturan struk",
-    "Mode Gelap Dashboard",
-    "Prioritas Dukungan Teknis",
-  ],
-};
+import {
+  calculateSubscriptionPrice,
+  CURRENT_PRICING_VERSION,
+  getMarketingPlanFeatures,
+  LEGACY_PRICING_VERSION,
+  MAX_BISNIS_OUTLETS,
+  planIds,
+  plans,
+  type BillingCycle,
+  type PlanId,
+  type PricingVersion,
+} from "@/shared/billing/plans";
 
 type PendingOrder = {
   paymentId: string;
   orderId: string;
   provider: string;
   plan: PlanId;
+  billingCycle: BillingCycle;
+  outletCount: number;
   amount: number;
   proofUploaded: boolean;
   senderBank: string | null;
@@ -64,6 +56,8 @@ type CheckoutResponse = {
   message?: string;
   paymentId?: string;
   orderId?: string;
+  billingCycle?: BillingCycle;
+  outletCount?: number;
   amount?: number;
   destination?: BankTransferDestination;
   proofUploaded?: boolean;
@@ -74,6 +68,8 @@ type MidtransCheckoutResponse = {
   message?: string;
   paymentId?: string;
   orderId?: string;
+  billingCycle?: BillingCycle;
+  outletCount?: number;
   amount?: number;
   token?: string;
   redirectUrl?: string;
@@ -99,6 +95,10 @@ function formatRupiah(value: number) {
 
 export function SubscriptionPlanManager({
   initialPlan,
+  initialBillingCycle = "yearly",
+  initialOutletCount = 1,
+  currentOutletCount = 1,
+  pricingVersion = CURRENT_PRICING_VERSION,
   canChangePlan,
   subscriptionStatus,
   paymentConfigured,
@@ -110,6 +110,10 @@ export function SubscriptionPlanManager({
   initialPending,
 }: {
   initialPlan: PlanId;
+  initialBillingCycle?: BillingCycle;
+  initialOutletCount?: number;
+  currentOutletCount?: number;
+  pricingVersion?: PricingVersion;
   canChangePlan: boolean;
   subscriptionStatus: "trialing" | "active" | "past_due" | "cancelled" | "missing";
   paymentConfigured: boolean;
@@ -124,6 +128,10 @@ export function SubscriptionPlanManager({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const autoSyncedRef = useRef(false);
   const [activePlan, setActivePlan] = useState(initialPlan);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialBillingCycle);
+  const [bisnisOutlets, setBisnisOutlets] = useState<number>(
+    Math.min(MAX_BISNIS_OUTLETS, Math.max(1, initialOutletCount)),
+  );
   const [pendingPlan, setPendingPlan] = useState<PlanId | null>(null);
   const [checkoutPending, setCheckoutPending] = useState(false);
   const [midtransPending, setMidtransPending] = useState(false);
@@ -262,15 +270,37 @@ export function SubscriptionPlanManager({
     }
   }
 
+  function resolvePricingVersionForSelection(planId: PlanId, cycle: BillingCycle): PricingVersion {
+    if (
+      pricingVersion === LEGACY_PRICING_VERSION &&
+      cycle === "yearly" &&
+      planId === initialPlan
+    ) {
+      return LEGACY_PRICING_VERSION;
+    }
+    return CURRENT_PRICING_VERSION;
+  }
+
   async function startMidtransCheckout() {
     if (!midtransConfigured || subscriptionStatus === "active") return;
     setMidtransPending(true);
     setMessage(null);
+    const requestedOutletCount = activePlan === "bisnis" ? bisnisOutlets : 1;
+    const expectedPrice = calculateSubscriptionPrice({
+      plan: activePlan,
+      billingCycle,
+      outletCount: requestedOutletCount,
+      pricingVersion: resolvePricingVersionForSelection(activePlan, billingCycle),
+    });
     try {
       const response = await fetch("/api/subscription/midtrans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: activePlan }),
+        body: JSON.stringify({
+          plan: activePlan,
+          billingCycle,
+          outletCount: requestedOutletCount,
+        }),
       });
       const payload = (await response.json()) as MidtransCheckoutResponse;
       if (!response.ok) {
@@ -301,7 +331,9 @@ export function SubscriptionPlanManager({
         orderId: payload.orderId,
         provider: "midtrans",
         plan: activePlan,
-        amount: payload.amount ?? plans[activePlan].annualPrice,
+        billingCycle: payload.billingCycle ?? billingCycle,
+        outletCount: payload.outletCount ?? expectedPrice.outletCount,
+        amount: payload.amount ?? expectedPrice.totalAmount,
         proofUploaded: false,
         senderBank: null,
         senderAccountName: null,
@@ -322,11 +354,22 @@ export function SubscriptionPlanManager({
     if (!paymentConfigured || subscriptionStatus === "active") return;
     setCheckoutPending(true);
     setMessage(null);
+    const requestedOutletCount = activePlan === "bisnis" ? bisnisOutlets : 1;
+    const expectedPrice = calculateSubscriptionPrice({
+      plan: activePlan,
+      billingCycle,
+      outletCount: requestedOutletCount,
+      pricingVersion: resolvePricingVersionForSelection(activePlan, billingCycle),
+    });
     try {
       const response = await fetch("/api/subscription/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: activePlan }),
+        body: JSON.stringify({
+          plan: activePlan,
+          billingCycle,
+          outletCount: requestedOutletCount,
+        }),
       });
       const payload = (await response.json()) as CheckoutResponse;
       if (!response.ok || !payload.paymentId || !payload.orderId) {
@@ -338,7 +381,9 @@ export function SubscriptionPlanManager({
         orderId: payload.orderId,
         provider: "bank_transfer",
         plan: activePlan,
-        amount: payload.amount ?? plans[activePlan].annualPrice,
+        billingCycle: payload.billingCycle ?? billingCycle,
+        outletCount: payload.outletCount ?? expectedPrice.outletCount,
+        amount: payload.amount ?? expectedPrice.totalAmount,
         proofUploaded: payload.proofUploaded ?? false,
         senderBank: null,
         senderAccountName: null,
@@ -519,11 +564,72 @@ export function SubscriptionPlanManager({
         </div>
       )}
 
+      {!isPaidActive && (
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#dfe8e3] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="m-0 text-sm font-extrabold text-[#15211d]">Siklus penagihan</p>
+            <p className="m-0 mt-0.5 text-xs text-[#627069]">
+              Pilih bayar per bulan atau tahunan (hemat 2 bulan biaya langganan).
+            </p>
+          </div>
+          <div
+            role="group"
+            aria-label="Pilih siklus penagihan"
+            className="inline-flex rounded-xl border border-[#d6e2dc] bg-[#f7faf8] p-1"
+          >
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={billingCycle === "monthly"}
+              onClick={() => setBillingCycle("monthly")}
+              className={`cursor-pointer rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
+                billingCycle === "monthly"
+                  ? "bg-[#073d2f] text-white shadow-xs"
+                  : "text-[#52645c] hover:text-[#15211d]"
+              }`}
+            >
+              Bulanan
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={billingCycle === "yearly"}
+              onClick={() => setBillingCycle("yearly")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-extrabold transition ${
+                billingCycle === "yearly"
+                  ? "bg-[#073d2f] text-white shadow-xs"
+                  : "text-[#52645c] hover:text-[#15211d]"
+              }`}
+            >
+              <span>Tahunan</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                  billingCycle === "yearly"
+                    ? "bg-[#7ce4b5]/20 text-[#7ce4b5]"
+                    : "bg-[#eaf7f0] text-[#147554]"
+                }`}
+              >
+                Hemat 2 bln
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-2">
         {planIds.map((planId) => {
           const plan = plans[planId];
           const active = activePlan === planId;
           const pending = pendingPlan === planId;
+          const outletCountForPlan = planId === "bisnis" ? bisnisOutlets : 1;
+          const effectiveVersion = resolvePricingVersionForSelection(planId, billingCycle);
+          const breakdown = calculateSubscriptionPrice({
+            plan: planId,
+            billingCycle,
+            outletCount: outletCountForPlan,
+            pricingVersion: effectiveVersion,
+          });
+          const features = getMarketingPlanFeatures(planId);
           return (
             <Card key={planId} className={active ? "border-[#63b792] ring-4 ring-[#198760]/8" : ""}>
               <CardHeader>
@@ -546,14 +652,82 @@ export function SubscriptionPlanManager({
                 <CardDescription>{plan.description}</CardDescription>
               </CardHeader>
               <CardContent className="pt-5">
-                <p className="mb-5">
-                  <strong className="text-2xl tracking-[-0.8px]">
-                    {formatRupiah(plan.annualPrice)}
-                  </strong>
-                  <span className="text-xs text-[#627069]"> / tahun</span>
-                </p>
+                <div className="mb-5">
+                  <p className="m-0">
+                    <strong className="text-2xl tracking-[-0.8px]">
+                      {formatRupiah(breakdown.totalAmount)}
+                    </strong>
+                    <span className="text-xs text-[#627069]">
+                      {billingCycle === "monthly" ? " / bulan" : " / tahun"}
+                    </span>
+                  </p>
+                  {effectiveVersion === LEGACY_PRICING_VERSION ? (
+                    <p className="m-0 mt-1 text-xs font-semibold text-[#106348]">
+                      Harga khusus pelanggan lama dipertahankan.
+                    </p>
+                  ) : planId === "bisnis" && breakdown.extraOutlets > 0 ? (
+                    <p className="m-0 mt-1 text-xs text-[#52645c]">
+                      1 gerai dasar ({formatRupiah(breakdown.basePrice)}) +{" "}
+                      {breakdown.extraOutlets} gerai tambahan (
+                      {formatRupiah(breakdown.extraOutletsTotal)})
+                    </p>
+                  ) : (
+                    <p className="m-0 mt-1 text-xs text-[#627069]">
+                      {billingCycle === "monthly"
+                        ? `Atau ${formatRupiah(plan.annualPrice)} / tahun (hemat 2 bulan)`
+                        : `Setara ${formatRupiah(breakdown.monthlyEquivalent)} / bulan`}
+                    </p>
+                  )}
+                </div>
+
+                {planId === "bisnis" && !isPaidActive && effectiveVersion !== LEGACY_PRICING_VERSION && (
+                  <div className="mb-5 rounded-xl border border-[#dce8e1] bg-[#f7faf8] p-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="m-0 flex items-center gap-1.5 text-xs font-extrabold text-[#15211d]">
+                          <Store className="size-3.5 text-[#198760]" /> Jumlah gerai ({bisnisOutlets}/{MAX_BISNIS_OUTLETS})
+                        </p>
+                        <p className="m-0 mt-0.5 text-[11px] text-[#627069]">
+                          Gerai tambahan +{formatRupiah(breakdown.extraOutletUnitPrice)}/
+                          {billingCycle === "monthly" ? "bln" : "thn"} per gerai
+                        </p>
+                      </div>
+                      <div className="flex items-center rounded-lg border border-[#cddbd3] bg-white">
+                        <button
+                          type="button"
+                          aria-label="Kurangi jumlah gerai"
+                          disabled={busy || bisnisOutlets <= 1}
+                          onClick={() => setBisnisOutlets((prev) => Math.max(1, prev - 1))}
+                          className="grid size-8 cursor-pointer place-items-center text-[#34443d] transition hover:bg-[#eef6f2] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Minus className="size-3.5" />
+                        </button>
+                        <span className="min-w-8 border-x border-[#e1eae5] text-center text-xs font-extrabold text-[#15211d]">
+                          {bisnisOutlets}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label="Tambah jumlah gerai"
+                          disabled={busy || bisnisOutlets >= MAX_BISNIS_OUTLETS}
+                          onClick={() =>
+                            setBisnisOutlets((prev) => Math.min(MAX_BISNIS_OUTLETS, prev + 1))
+                          }
+                          className="grid size-8 cursor-pointer place-items-center text-[#198760] transition hover:bg-[#eef6f2] disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Plus className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    {currentOutletCount > bisnisOutlets && (
+                      <p className="m-0 mt-2 text-[11px] font-semibold text-amber-800">
+                        Usaha Anda saat ini memiliki {currentOutletCount} gerai. Data gerai lama tetap aman, tetapi penambahan gerai baru dibatasi sesuai kuota yang dipilih.
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <ul className="mb-6 space-y-3">
-                  {includedFeatures[planId].map((feature) => (
+                  {features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm text-[#42534c]">
                       <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-[#eaf7f0] text-[#198760]">
                         <Check className="size-3" />
@@ -634,7 +808,9 @@ export function SubscriptionPlanManager({
               </Badge>
             </div>
             <CardDescription>
-              Pesanan {pendingOrder.orderId} sebesar {formatRupiah(pendingOrder.amount)} sedang
+              Pesanan {pendingOrder.orderId} ({plans[pendingOrder.plan].name} ·{" "}
+              {pendingOrder.billingCycle === "monthly" ? "Bulanan" : "Tahunan"} ·{" "}
+              {pendingOrder.outletCount} Gerai) sebesar {formatRupiah(pendingOrder.amount)} sedang
               menunggu pembayaran. Paket akan aktif otomatis begitu pembayaran diterima Midtrans.
             </CardDescription>
           </CardHeader>
@@ -686,7 +862,11 @@ export function SubscriptionPlanManager({
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">Pembayaran via transfer bank</CardTitle>
-              <Badge variant="secondary">{plans[pendingOrder.plan].name}</Badge>
+              <Badge variant="secondary">
+                {plans[pendingOrder.plan].name} ·{" "}
+                {pendingOrder.billingCycle === "monthly" ? "Bulanan" : "Tahunan"} ·{" "}
+                {pendingOrder.outletCount} Gerai
+              </Badge>
             </div>
             <CardDescription>
               Transfer tepat {formatRupiah(pendingOrder.amount)} ke rekening resmi, lalu unggah

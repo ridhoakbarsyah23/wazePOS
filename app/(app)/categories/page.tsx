@@ -44,6 +44,7 @@ export default async function CategoriesPage() {
       outlets={outlets}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={normalizePlan(currentSubscription?.plan)}
     >

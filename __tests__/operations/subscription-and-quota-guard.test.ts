@@ -37,7 +37,8 @@ vi.mock("@/db", () => ({
 
 import { POST as createProduct } from "@/app/api/products/route";
 import { PATCH as updateProduct } from "@/app/api/products/[id]/route";
-import { POST as createCategory } from "@/app/api/categories/route";
+import { GET as listCategories, POST as createCategory } from "@/app/api/categories/route";
+import { GET as listOutlets, POST as createOutlet } from "@/app/api/outlets/route";
 import { POST as createExpense } from "@/app/api/expenses/route";
 import { POST as adjustStock } from "@/app/api/stock/adjust/route";
 import { PATCH as updateSettings } from "@/app/api/settings/route";
@@ -193,5 +194,78 @@ describe("penegakan lockout langganan & kuota produk di API", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
     expect(mocks.update).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it("tetap mengizinkan baca data GET /api/outlets dan GET /api/categories saat trial berakhir", async () => {
+    const readBuilder = {
+      from: vi.fn(),
+      leftJoin: vi.fn(),
+      where: vi.fn(),
+      groupBy: vi.fn(),
+      orderBy: vi.fn(),
+      then: (onFulfilled: (value: unknown[]) => unknown) => Promise.resolve([]).then(onFulfilled),
+    };
+    readBuilder.from.mockReturnValue(readBuilder);
+    readBuilder.leftJoin.mockReturnValue(readBuilder);
+    readBuilder.where.mockReturnValue(readBuilder);
+    readBuilder.groupBy.mockReturnValue(readBuilder);
+    readBuilder.orderBy.mockReturnValue(readBuilder);
+    mocks.select.mockReturnValue(readBuilder);
+
+    const [outletsRes, categoriesRes] = await Promise.all([listOutlets(), listCategories()]);
+    expect(outletsRes.status).toBe(200);
+    expect(categoriesRes.status).toBe(200);
+  });
+
+  it("menegakkan kuota gerai per-gerai pada Bisnis baru, dan mempertahankan 5 gerai pada Bisnis legacy_v1", async () => {
+    // Bisnis baru dengan kuota 2 gerai: gerai ke-3 ditolak.
+    mocks.getWorkspaceContext.mockResolvedValue({
+      membership: { businessId, role: "owner" },
+      currentSubscription: {
+        id: "sub-bisnis-v2",
+        plan: "bisnis" as const,
+        status: "active" as const,
+        pricingVersion: "v2_2027" as const,
+        outletQuota: 2,
+        trialEndsAt: new Date(Date.now() + 86_400_000),
+        currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000),
+      },
+    });
+    mocks.select.mockReturnValueOnce(queryBuilder([{ slug: "g1" }, { slug: "g2" }]));
+
+    const blockedRes = await createOutlet(
+      new Request("https://wazepos.com/api/outlets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Cabang 3", address: "" }),
+      }),
+    );
+    expect(blockedRes.status).toBe(409);
+    await expect(blockedRes.json()).resolves.toMatchObject({ code: "PLAN_LIMIT_REACHED" });
+
+    // Bisnis legacy_v1 tetap mendapat 5 gerai meski outletQuota = 1.
+    mocks.getWorkspaceContext.mockResolvedValue({
+      membership: { businessId, role: "owner" },
+      currentSubscription: {
+        id: "sub-bisnis-legacy",
+        plan: "bisnis" as const,
+        status: "active" as const,
+        pricingVersion: "legacy_v1" as const,
+        outletQuota: 1,
+        trialEndsAt: new Date(Date.now() + 86_400_000),
+        currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000),
+      },
+    });
+    mocks.select.mockReturnValueOnce(queryBuilder([{ slug: "g1" }, { slug: "g2" }]));
+    mocks.insert.mockReturnValueOnce({ values: vi.fn().mockResolvedValue(undefined) });
+
+    const allowedRes = await createOutlet(
+      new Request("https://wazepos.com/api/outlets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Cabang 3", address: "" }),
+      }),
+    );
+    expect(allowedRes.status).toBe(201);
   });
 });

@@ -82,19 +82,19 @@ export function DashboardAccountFooter({
       ref={menuRef}
       className={
         isRail
-          ? "relative border-t border-white/10 bg-black/15 p-3.5"
+          ? "relative border-t border-white/10 bg-black/15 px-3 py-2.5"
           : "relative border-t border-line-subtle bg-subtle/60 p-3.5"
       }
     >
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <span
           className={
             isRail
-              ? "grid size-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-[#72e5b2]"
+              ? "grid size-8 shrink-0 place-items-center rounded-lg border border-white/15 bg-white/10 text-[#72e5b2]"
               : "grid size-9 shrink-0 place-items-center rounded-xl border border-brand-soft-border bg-brand-soft text-brand"
           }
         >
-          <RoleIcon className="size-4" />
+          <RoleIcon className="size-3.5" />
         </span>
 
         <div className="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export function DashboardAccountFooter({
           <p
             className={
               isRail
-                ? "m-0 mt-0.5 truncate text-[11px] text-[#a8cebe]"
+                ? "m-0 truncate text-[10.5px] text-[#a8cebe]"
                 : "m-0 mt-0.5 truncate text-[11px] text-ink-muted"
             }
             title={`${roleLabel} - ${outletName}`}
@@ -130,7 +130,7 @@ export function DashboardAccountFooter({
           aria-expanded={menuOpen}
           className={
             isRail
-              ? "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-white/15 bg-white/8 text-[#d2ebe0] transition hover:border-white/30 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72e5b2]/50"
+              ? "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-white/15 bg-white/8 text-[#d2ebe0] transition hover:border-white/30 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72e5b2]/50"
               : "grid size-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-line bg-card text-ink-secondary transition hover:border-brand/50 hover:bg-surface-hover hover:text-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
           }
         >
@@ -190,7 +190,7 @@ export function DashboardAccountFooter({
         onOpen={() => setMenuOpen(false)}
         className={
           isRail
-            ? "mt-2.5 min-h-9 w-full justify-center gap-2 rounded-xl border border-rose-300/20 bg-rose-500/10 px-3 text-xs font-bold text-rose-200 transition-colors hover:border-rose-300/35 hover:bg-rose-500/20 hover:text-white"
+            ? "mt-2 min-h-8 w-full justify-center gap-1.5 rounded-lg border border-rose-300/20 bg-rose-500/10 px-3 text-xs font-bold text-rose-200 transition-colors hover:border-rose-300/35 hover:bg-rose-500/20 hover:text-white"
             : "mt-2.5 min-h-9 w-full justify-center gap-2 rounded-xl border border-danger-border bg-card px-3 text-xs font-bold text-danger transition-colors hover:bg-danger-soft"
         }
       />

@@ -72,7 +72,7 @@ describe("keamanan GET /api/cashflow/summary", () => {
     expect(mocks.select).not.toHaveBeenCalled();
   });
 
-  it("menolak owner bila masa langganan/trial sudah berakhir", async () => {
+  it("tetap mengizinkan owner Bisnis melihat ringkasan arus kas (read-only) saat masa trial berakhir", async () => {
     mocks.getMembership.mockResolvedValue({
       businessId: "biz-1",
       businessName: "Toko Maju",
@@ -85,13 +85,34 @@ describe("keamanan GET /api/cashflow/summary", () => {
       trialEndsAt: new Date(Date.now() - 86_400_000),
       currentPeriodEnd: null,
     });
+    mocks.select
+      .mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 250_000, count: 2 }],
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: async () => [{ total: 50_000, count: 1 }],
+        }),
+      })
+      .mockReturnValueOnce({
+        from: () => ({
+          where: () => ({
+            orderBy: () => ({
+              limit: async () => [],
+            }),
+          }),
+        }),
+      });
 
     const response = await GET(makeRequest());
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({
-      code: "SUBSCRIPTION_EXPIRED",
+      incomeTotal: 250_000,
+      expenseTotal: 50_000,
+      netTotal: 200_000,
     });
-    expect(mocks.select).not.toHaveBeenCalled();
   });
 
   it("menolak paket tanpa fitur cashflow (Tumbuh)", async () => {

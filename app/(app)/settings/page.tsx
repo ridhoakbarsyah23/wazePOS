@@ -51,6 +51,7 @@ export default async function SettingsPage() {
       outlets={outlets.map(({ id, name }) => ({ id, name }))}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={selectedPlan}
     >

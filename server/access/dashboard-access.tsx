@@ -1,8 +1,6 @@
 import { cache } from "react";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { AppHeader } from "@/components/shared/app-header";
-import { SubscriptionLockout } from "@/components/subscription/subscription-lockout";
 import {
   canManageBusiness,
   canManageStaff,
@@ -76,24 +74,12 @@ export const requireDashboardAccess = cache(
 
     const subDetails = getSubscriptionStatusDetails(currentSubscription);
 
-    if (enforceSubscription && !subDetails.isValid) {
-      if (membership.role === "owner") redirect("/subscription?expired=1");
-      return {
-        ok: false,
-        lockout: (
-          <main className="min-h-dvh bg-[#f4faf7] text-[#15211d]">
-            <AppHeader businessName={membership.businessName} userName={session.user.name} role={membership.role} />
-            <SubscriptionLockout
-              businessName={membership.businessName}
-              role={membership.role}
-              reason={subDetails.message}
-            />
-          </main>
-        ),
-      };
-    }
+    // Saat masa uji coba atau langganan berakhir, halaman tetap dibuka dalam
+    // mode lihat data (read-only) sementara transaksi baru & perubahan data
+    // dikunci di backend hingga pembayaran diselesaikan.
+    void enforceSubscription;
 
-    const allowDarkMode = subDetails.isValid && hasPlanFeature(currentSubscription?.plan, "darkMode");
+    const allowDarkMode = hasPlanFeature(currentSubscription?.plan, "darkMode");
 
     return { ok: true, session, membership, currentSubscription, subDetails, allowDarkMode };
   },

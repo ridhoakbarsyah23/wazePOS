@@ -16,11 +16,6 @@ export async function GET() {
   const membership = await getMembership(session.user.id);
   if (!membership) return NextResponse.json({ message: "Profil tidak ditemukan." }, { status: 403 });
 
-  const expiredResponse = requireActiveSubscriptionResponse(
-    await getBusinessSubscription(membership.businessId),
-  );
-  if (expiredResponse) return expiredResponse;
-
   const categories = await db
     .select({
       id: category.id,

@@ -173,7 +173,7 @@ test.describe("owner subscription payment flow", () => {
         .poll(async () => getLatestPayment(sql, seed), { timeout: 15_000 })
         .toMatchObject({
           plan: "tumbuh",
-          amount: 450000,
+          amount: 390000,
           currency: "IDR",
           provider: "bank_transfer",
           status: "pending",

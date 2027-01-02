@@ -67,6 +67,7 @@ export default async function DashboardPage({
       activeOutletId={selectedOutletId === "all" ? undefined : selectedOutletId}
       role={membership.role}
       trialDaysRemaining={subDetails.isTrialing ? subDetails.daysRemaining : null}
+      subscriptionExpiredMessage={subDetails.isExpired ? subDetails.message : null}
       allowDarkMode={allowDarkMode}
       plan={selectedPlan}
     >

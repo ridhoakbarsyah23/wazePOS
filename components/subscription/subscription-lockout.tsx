@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { CreditCard, Lock, RefreshCw } from "lucide-react";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { TRIAL_DURATION_DAYS } from "@/shared/billing/plans";
 
 type SubscriptionLockoutProps = {
   businessName: string;
@@ -34,7 +35,7 @@ export function SubscriptionLockout({
 
         <p className="mt-3 text-xs leading-relaxed text-[#627069]">
           {reason ||
-            `Masa uji coba gratis 7 hari atau langganan aktif untuk ${businessName} telah berakhir. Operasional kasir dan manajemen data saat ini dikunci.`}
+            `Masa uji coba gratis ${TRIAL_DURATION_DAYS} hari atau langganan aktif untuk ${businessName} telah berakhir. Data tetap dapat dilihat, namun transaksi baru dikunci sampai paket diaktifkan.`}
         </p>
 
         <div className="mt-6 rounded-2xl border border-[#fed7aa]/60 bg-[#fffbf6] p-4 text-left text-xs text-[#8c5b24]">
