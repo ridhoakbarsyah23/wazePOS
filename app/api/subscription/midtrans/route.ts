@@ -15,7 +15,13 @@ import {
 } from "@/server/billing/midtrans";
 import { applyMidtransSettlement } from "@/server/billing/midtrans-settlement";
 import { insertPendingSubscriptionPayment } from "@/server/billing/order-number";
-import { plans } from "@/shared/billing/plans";
+import {
+  calculateSubscriptionPrice,
+  CURRENT_PRICING_VERSION,
+  LEGACY_PRICING_VERSION,
+  normalizeBillingCycle,
+  normalizeOutletCount,
+} from "@/shared/billing/plans";
 import { createBankTransferOrderSchema } from "@/shared/validation/subscription";
 
 function resolveSiteUrl(request: Request): string {
@@ -209,7 +215,21 @@ export async function POST(request: Request) {
   }
 
   const selectedPlan = parsed.data.plan;
-  const amount = plans[selectedPlan].annualPrice;
+  const billingCycle = normalizeBillingCycle(parsed.data.billingCycle);
+  const outletCount = normalizeOutletCount(selectedPlan, parsed.data.outletCount);
+  const pricingVersion =
+    currentSubscription.pricingVersion === LEGACY_PRICING_VERSION &&
+    billingCycle === "yearly" &&
+    selectedPlan === currentSubscription.plan
+      ? LEGACY_PRICING_VERSION
+      : CURRENT_PRICING_VERSION;
+  const priceBreakdown = calculateSubscriptionPrice({
+    plan: selectedPlan,
+    billingCycle,
+    outletCount,
+    pricingVersion,
+  });
+  const amount = priceBreakdown.totalAmount;
   const paymentId = randomUUID();
 
   let orderId: string;
@@ -219,6 +239,8 @@ export async function POST(request: Request) {
       businessId: membership.businessId,
       subscriptionId: currentSubscription.id,
       plan: selectedPlan,
+      billingCycle,
+      outletCount: priceBreakdown.outletCount,
       amount,
       provider: "midtrans",
     }));
@@ -244,6 +266,8 @@ export async function POST(request: Request) {
       {
         orderId,
         plan: selectedPlan,
+        billingCycle,
+        outletCount: priceBreakdown.outletCount,
         amount,
         customerName: session.user.name || membership.businessName,
         customerEmail: session.user.email,
@@ -256,6 +280,8 @@ export async function POST(request: Request) {
       {
         paymentId,
         orderId,
+        billingCycle,
+        outletCount: priceBreakdown.outletCount,
         amount,
         token: snap.token,
         redirectUrl: snap.redirectUrl,

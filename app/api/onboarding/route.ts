@@ -8,7 +8,11 @@ import { auth } from "@/server/auth/auth";
 import { getMembership } from "@/server/auth/auth-session";
 import { slugifyOutletName } from "@/shared/outlet-slug";
 import { onboardingSchema } from "@/shared/validation/onboarding";
-import { TRIAL_DURATION_DAYS } from "@/shared/billing/plans";
+import {
+  CURRENT_PRICING_VERSION,
+  MIN_OUTLET_QUOTA,
+  TRIAL_DURATION_DAYS,
+} from "@/shared/billing/plans";
 
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -45,8 +49,8 @@ export async function POST(request: Request) {
   }
 
   const businessId = randomUUID();
-  const trialEndsAt = new Date();
-  trialEndsAt.setDate(trialEndsAt.getDate() + TRIAL_DURATION_DAYS);
+  const trialStartedAt = new Date();
+  const trialEndsAt = new Date(trialStartedAt.getTime() + TRIAL_DURATION_DAYS * 86_400_000);
 
   try {
     await db.transaction(async (tx) => {
@@ -74,6 +78,10 @@ export async function POST(request: Request) {
         businessId,
         plan: result.data.plan,
         status: "trialing",
+        billingCycle: "yearly",
+        outletQuota: MIN_OUTLET_QUOTA,
+        pricingVersion: CURRENT_PRICING_VERSION,
+        trialStartedAt,
         trialEndsAt,
       });
       // Catat persetujuan Kebijakan Privasi (checkbox onboarding, lolos

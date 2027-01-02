@@ -12,6 +12,14 @@ import {
   getSubscriptionUrl,
   sendPaymentVerificationEmail,
 } from "@/server/email/payment-verification-email";
+import {
+  addBillingCyclePeriod,
+  CURRENT_PRICING_VERSION,
+  LEGACY_PRICING_VERSION,
+  legacyPlans,
+  normalizeBillingCycle,
+  normalizeOutletCount,
+} from "@/shared/billing/plans";
 
 export type ApplyMidtransSettlementInput = {
   orderId: string;
@@ -133,8 +141,11 @@ export async function applyMidtransSettlement(
 
   if (input.mappedStatus === "paid") {
     const paidAt = parseMidtransTimestamp(input.settlementTime, now);
-    const periodEnd = new Date(paidAt);
-    periodEnd.setUTCFullYear(periodEnd.getUTCFullYear() + 1);
+    const billingCycle = normalizeBillingCycle(payment.billingCycle);
+    const outletQuota = normalizeOutletCount(payment.plan, payment.outletCount);
+    const periodEnd = addBillingCyclePeriod(paidAt, billingCycle);
+    const isLegacyYearlyPayment =
+      billingCycle === "yearly" && payment.amount === legacyPlans[payment.plan].annualPrice;
 
     const activated = await db.transaction(async (tx) => {
       const [updatedPayment] = await tx
@@ -162,6 +173,9 @@ export async function applyMidtransSettlement(
         .update(subscription)
         .set({
           plan: payment.plan,
+          billingCycle,
+          outletQuota: isLegacyYearlyPayment && payment.plan === "bisnis" ? 5 : outletQuota,
+          pricingVersion: isLegacyYearlyPayment ? LEGACY_PRICING_VERSION : CURRENT_PRICING_VERSION,
           status: "active",
           currentPeriodStart: paidAt,
           currentPeriodEnd: periodEnd,

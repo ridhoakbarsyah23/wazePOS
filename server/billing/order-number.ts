@@ -4,7 +4,12 @@ import { like } from "drizzle-orm";
 import { db } from "@/db";
 import { subscriptionPayment } from "@/db/schema";
 import { dateKeyInJakarta } from "@/server/pos/reporting";
-import type { PlanId } from "@/shared/billing/plans";
+import {
+  normalizeBillingCycle,
+  normalizeOutletCount,
+  type BillingCycle,
+  type PlanId,
+} from "@/shared/billing/plans";
 
 export type SubscriptionOrderProvider = "bank_transfer" | "midtrans";
 
@@ -107,12 +112,16 @@ export async function insertPendingSubscriptionPayment(input: {
   businessId: string;
   subscriptionId: string;
   plan: PlanId;
+  billingCycle?: BillingCycle;
+  outletCount?: number;
   amount: number;
   provider: SubscriptionOrderProvider;
   now?: Date;
 }): Promise<{ orderId: string }> {
   const dateKey = subscriptionOrderDateKey(input.now ?? new Date());
   const prefix = subscriptionOrderPrefix(input.provider, dateKey);
+  const billingCycle = normalizeBillingCycle(input.billingCycle);
+  const outletCount = normalizeOutletCount(input.plan, input.outletCount ?? 1);
 
   for (let attempt = 0; attempt < MAX_ORDER_ID_ATTEMPTS; attempt += 1) {
     const existingRows = await db
@@ -133,6 +142,8 @@ export async function insertPendingSubscriptionPayment(input: {
         businessId: input.businessId,
         subscriptionId: input.subscriptionId,
         plan: input.plan,
+        billingCycle,
+        outletCount,
         amount: input.amount,
         provider: input.provider,
         providerOrderId: orderId,
