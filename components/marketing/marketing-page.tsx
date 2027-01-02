@@ -1,16 +1,23 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import dashboardPreview from "@/docs/images/dashboard.webp";
 import posPreview from "@/docs/images/pos.webp";
+import { FloatingWhatsAppButton, WhatsAppMark } from "@/components/marketing/floating-whatsapp-button";
 import { useMarketingMotion } from "@/components/marketing/use-marketing-motion";
 import { trackEvent } from "@/shared/marketing/analytics";
 import { marketingFaqs } from "@/shared/marketing/marketing-content";
 import {
+  formatRupiahCompact,
   getMarketingPlanCards,
   getPlanFeatureComparison,
+  plans,
+  TRIAL_DURATION_DAYS,
+  type BillingCycle,
   type PlanId,
 } from "@/shared/billing/plans";
 
@@ -18,6 +25,7 @@ type MarketingPageProps = {
   trialUrl: string;
   whatsappGeneralUrl: string;
   whatsappTrialUrl: string;
+  whatsappPricingUrl?: string;
   whatsappPricingUrls?: Record<PlanId, string>;
 };
 
@@ -157,6 +165,9 @@ const iconPaths: Record<IconName, React.ReactNode> = {
 };
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  if (name === "whatsapp") {
+    return <WhatsAppMark size={size} />;
+  }
   return (
     <svg
       width={size}
@@ -179,7 +190,7 @@ const problems = [
   {
     num: "01",
     title: "Produk dicari sambil antrean jalan",
-    text: "Kasir butuh pencarian nama atau scan SKU yang langsung ketemu, bukan menggulir daftar saat pelanggan menunggu.",
+    text: "Kasir butuh pencarian nama atau kode barang yang langsung ketemu, bukan menggulir daftar saat pelanggan menunggu.",
   },
   {
     num: "02",
@@ -189,11 +200,11 @@ const problems = [
   {
     num: "03",
     title: "Omzet dihitung ulang dari tumpukan nota",
-    text: "Jam tutup toko masih tersita untuk menjumlahkan total harian, diskon, dan metode pembayaran secara manual.",
+    text: "Jam tutup toko masih tersita untuk menjumlahkan total harian, catatan pesanan, dan metode pembayaran secara manual.",
   },
   {
     num: "04",
-    title: "Owner jauh dari angka operasional harian",
+    title: "Pemilik usaha jauh dari angka harian",
     text: "Pemilik gerai perlu tahu performa penjualan dan arus kas tanpa harus terus berdiri di samping kasir.",
   },
 ];
@@ -202,12 +213,12 @@ const benefits = [
   {
     icon: "clock" as const,
     title: "Transaksi lebih cepat",
-    text: "Cari produk dengan ketik atau barcode, terapkan diskon, dan selesaikan pembayaran dari satu terminal.",
+    text: "Cari produk dengan ketik atau scan barcode, tambahkan catatan per item, lalu selesaikan pembayaran dari satu layar kasir.",
   },
   {
     icon: "box" as const,
     title: "Stok lebih terkendali",
-    text: "Tersedia di wazePOS Bisnis untuk memantau qty, riwayat koreksi, dan peringatan stok menipis otomatis.",
+    text: "Tersedia di wazePOS Bisnis untuk memantau jumlah stok, riwayat penyesuaian, dan peringatan stok menipis otomatis.",
   },
   {
     icon: "chart" as const,
@@ -217,7 +228,7 @@ const benefits = [
   {
     icon: "customer" as const,
     title: "Pelanggan tersimpan rapi",
-    text: "Lampirkan member langsung saat transaksi di kasir untuk melihat riwayat kunjungan dan total belanja.",
+    text: "Catat pelanggan langsung saat transaksi di kasir untuk melihat riwayat kunjungan dan total belanja.",
   },
   {
     icon: "people" as const,
@@ -238,27 +249,27 @@ const featureGroups = [
     label: "Kasir POS",
     icon: "receipt" as const,
     title: "Proses transaksi selesai dari satu layar yang tenang",
-    text: "Dirancang untuk jam ramai: pencarian produk cepat, pintasan keyboard (F2/F9), lampiran member, hingga cetak struk thermal 58/80mm.",
+    text: "Dirancang untuk jam ramai: pencarian produk cepat, pintasan keyboard agar kasir lebih cepat, catatan pelanggan, hingga cetak struk thermal 58/80mm.",
     points: [
-      { title: "Cari & pindai SKU", desc: "Ketik nama produk atau scan barcode langsung masuk keranjang." },
-      { title: "Tunai & kartu EDC", desc: "Hitung uang pas, kembalian, hingga catatan permintaan per item." },
+      { title: "Cari & scan barcode", desc: "Ketik nama produk atau pindai kode barang agar langsung masuk keranjang." },
+      { title: "Tunai, QRIS & kartu EDC", desc: "Tunai dan pencatatan manual QRIS tersedia di semua paket; kartu EDC dan catatan per item tersedia di paket Bisnis." },
       { title: "Struk cetak & WhatsApp", desc: "Cetak ke printer thermal atau kirim nota digital ke pelanggan." },
     ],
-    flow: ["Pilih produk", "Lampirkan member", "Bayar", "Struk & riwayat"],
+    flow: ["Pilih produk", "Catat pelanggan", "Bayar", "Struk & riwayat"],
   },
   {
     id: "stock",
     num: "02",
     label: "Stok (Bisnis)",
     icon: "box" as const,
-    title: "Persediaan bergerak otomatis setiap struk tercetak",
-    text: "wazePOS Bisnis menjaga stok antar gerai tetap sinkron, lengkap dengan batas peringatan minimum dan audit perubahan stok.",
+    title: "Stok barang otomatis berkurang setiap transaksi selesai",
+    text: "wazePOS Bisnis menjaga stok antar gerai tetap sinkron, lengkap dengan batas peringatan minimum dan riwayat perubahan stok.",
     points: [
-      { title: "Potong stok otomatis", desc: "Qty berkurang saat transaksi selesai dan kembali jika void." },
+      { title: "Potong stok otomatis", desc: "Jumlah stok berkurang saat transaksi selesai dan kembali jika transaksi dibatalkan." },
       { title: "Peringatan stok menipis", desc: "Tandai produk yang menyentuh batas minimum sebelum habis." },
-      { title: "Riwayat opname & koreksi", desc: "Catat restok, retur, atau barang rusak dengan catatan jelas." },
+      { title: "Riwayat cek & koreksi stok", desc: "Catat restok, retur, atau barang rusak dengan catatan yang jelas." },
     ],
-    flow: ["Set batas minimum", "Penjualan kasir", "Peringatan restok", "Audit opname"],
+    flow: ["Atur batas minimum", "Penjualan kasir", "Peringatan restok", "Cek selisih stok"],
   },
   {
     id: "report",
@@ -266,11 +277,11 @@ const featureGroups = [
     label: "Laporan & Arus Kas",
     icon: "chart" as const,
     title: "Tutup buku lebih cepat tanpa membongkar nota",
-    text: "Owner langsung melihat omzet, pengeluaran warung, kas bersih, produk terlaris, dan jam ramai berdasarkan periode maupun gerai.",
+    text: "Laporan penjualan dasar di layar tersedia di semua paket; sedangkan arus kas, pengeluaran usaha, dan ekspor Excel tersedia di wazePOS Bisnis.",
     points: [
-      { title: "Arus kas masuk & keluar", desc: "Catat belanja bahan, sewa, dan biaya operasional harian." },
-      { title: "Produk terlaris & jam sibuk", desc: "Bantu tentukan stok bahan dan jadwal shift karyawan." },
-      { title: "Ekspor Excel siap pakai", desc: "Unduh laporan sesuai filter tanggal, gerai, dan metode bayar." },
+      { title: "Produk terlaris & jam sibuk", desc: "Bantu tentukan stok bahan dan jadwal shift karyawan dari ringkasan penjualan di layar." },
+      { title: "Arus kas masuk & keluar (Bisnis)", desc: "Catat belanja bahan, sewa, dan biaya operasional harian secara rapi." },
+      { title: "Ekspor Excel siap pakai (Bisnis)", desc: "Unduh laporan sesuai filter tanggal, gerai, dan metode bayar." },
     ],
     flow: ["Filter periode", "Ringkasan omzet", "Cek arus kas", "Ekspor Excel"],
   },
@@ -280,13 +291,13 @@ const featureGroups = [
     label: "Pelanggan",
     icon: "customer" as const,
     title: "Kenali pelanggan setia langsung dari riwayat belanja",
-    text: "Simpan nomor telepon, catatan preferensi, dan pantau frekuensi kunjungan agar pelayanan terasa lebih personal.",
+    text: "Simpan nomor telepon, catatan kebiasaan pelanggan, dan pantau frekuensi kunjungan agar pelayanan terasa lebih personal.",
     points: [
-      { title: "Daftar langsung di kasir", desc: "Tambah member baru tanpa keluar dari halaman transaksi." },
-      { title: "Histori kunjungan otomatis", desc: "Total belanja dan jumlah transaksi terhubung ke profil member." },
+      { title: "Daftar langsung di kasir", desc: "Tambah pelanggan baru tanpa keluar dari halaman transaksi." },
+      { title: "Riwayat kunjungan otomatis", desc: "Total belanja dan jumlah transaksi terhubung ke profil pelanggan." },
       { title: "Pencarian nama & nomor", desc: "Temukan profil pelanggan dalam hitungan detik." },
     ],
-    flow: ["Cari / daftar member", "Transaksi tercatat", "Riwayat kunjungan"],
+    flow: ["Cari / daftar pelanggan", "Transaksi tercatat", "Riwayat kunjungan"],
   },
   {
     id: "team",
@@ -296,11 +307,11 @@ const featureGroups = [
     title: "Atur peran karyawan dan pantau cabang dalam satu akun",
     text: "Berikan akun kerja terpisah bagi admin dan kasir sehingga setiap transaksi tercatat atas nama petugas yang melayani.",
     points: [
-      { title: "Hak akses sesuai peran", desc: "Kasir fokus melayani transaksi; owner memegang laporan & paket." },
-      { title: "Multi-gerai terpusat", desc: "Bandingkan performa antar cabang langsung dari dashboard." },
-      { title: "Jejak kasir di setiap struk", desc: "Memudahkan rekonsiliasi shift dan audit pembatalan." },
+      { title: "Hak akses sesuai peran", desc: "Kasir fokus melayani transaksi; pemilik usaha memegang laporan & pengaturan paket." },
+      { title: "Multi-gerai terpusat (Bisnis)", desc: "Pantau hingga 5 gerai dan bandingkan performa antar cabang langsung dari dashboard." },
+      { title: "Jejak kasir di setiap struk", desc: "Memudahkan rekap tutup shift dan pengecekan pembatalan transaksi." },
     ],
-    flow: ["Undang staf", "Atur peran", "Pantau gerai"],
+    flow: ["Buat akun staf", "Atur peran", "Pantau gerai"],
   },
 ];
 
@@ -308,8 +319,8 @@ const businessTypes = [
   { icon: "store" as const, title: "Toko & Warung", text: "Percepat transaksi harian dan jaga catatan barang tetap rapi tanpa buku tulis." },
   { icon: "coffee" as const, title: "Kedai Kopi", text: "Catat pesanan plus permintaan khusus per item saat antrean jam sibuk." },
   { icon: "restaurant" as const, title: "Restoran & Kafe", text: "Satukan kasir, stok bahan, pengeluaran harian, dan laporan per cabang." },
-  { icon: "laundry" as const, title: "Usaha Laundry", text: "Kelola data pelanggan, riwayat order, dan nota digital dengan teratur." },
-  { icon: "bag" as const, title: "Minimarket", text: "Pindai SKU lebih cepat dengan pemantauan stok minimum otomatis." },
+  { icon: "laundry" as const, title: "Usaha Laundry", text: "Kelola data pelanggan, riwayat pesanan, dan nota digital dengan teratur." },
+  { icon: "bag" as const, title: "Minimarket", text: "Pindai barcode lebih cepat dengan pemantauan stok minimum otomatis." },
   { icon: "tag" as const, title: "Usaha Ritel", text: "Siap tumbuh ketika jumlah katalog, kasir, dan lokasi gerai bertambah." },
 ];
 
@@ -317,35 +328,35 @@ const steps = [
   {
     num: "01",
     title: "Daftar akun gratis",
-    text: "Buat akun dan nama usaha dalam beberapa menit tanpa perlu instalasi perangkat khusus.",
+    text: `Daftar dengan email atau akun Google, isi nama usaha dan gerai pertama, lalu langsung dapat uji coba gratis ${TRIAL_DURATION_DAYS} hari.`,
   },
   {
     num: "02",
     title: "Masukkan kategori & produk",
-    text: "Atur harga jual, modal, SKU, serta informasi gerai dan format struk usaha Anda.",
+    text: "Tambahkan kategori dan daftar produk beserta harga jual, harga modal, serta kode barang (SKU) agar siap dijual di kasir.",
   },
   {
     num: "03",
     title: "Mulai terima transaksi",
-    text: "Buka terminal kasir dari browser laptop atau tablet, cetak struk, dan pantau omzet realtime.",
+    text: "Buka halaman kasir dari laptop, tablet, atau HP, cetak struk atau kirim nota lewat WhatsApp, dan pantau omzet harian secara langsung.",
   },
 ];
 
 const showcaseScreens = [
   {
     id: "Kasir",
-    label: "Terminal Kasir",
-    url: "app.wazepos.id/pos",
+    label: "Layar Kasir",
+    url: "wazepos.com/pos",
     image: posPreview,
-    alt: "Tampilan terminal kasir POS wazePOS dengan pencarian produk, daftar produk, dan panel pesanan",
-    summary: "Cari produk, lampirkan member, pilih pembayaran, lalu selesaikan transaksi dari satu layar.",
+    alt: "Tampilan layar kasir POS wazePOS dengan pencarian produk, daftar produk, dan panel pesanan",
+    summary: "Cari produk, catat pelanggan, pilih pembayaran, lalu selesaikan transaksi dari satu layar.",
   },
   {
     id: "Dasbor",
-    label: "Dashboard Owner",
-    url: "app.wazepos.id/dashboard",
+    label: "Dashboard Usaha",
+    url: "wazepos.com/dashboard",
     image: dashboardPreview,
-    alt: "Tampilan dashboard wazePOS dengan ringkasan omzet, transaksi, stok, dan insight penjualan",
+    alt: "Tampilan dashboard wazePOS dengan ringkasan omzet, transaksi, stok, dan laporan penjualan",
     summary: "Pantau omzet, jumlah struk, stok menipis, produk terlaris, dan jam ramai secara langsung.",
   },
 ] as const;
@@ -356,25 +367,16 @@ const pricingOfferCopy: Record<
   PlanId,
   {
     kicker: string;
-    headline: string;
-    note: string;
-    cta: string;
     compareSubtitle: string;
   }
 > = {
   tumbuh: {
     kicker: "Untuk 1 gerai UMKM",
-    headline: "Harga Spesial UMKM",
-    note: "Gratis uji coba 7 hari & konsultasi — tanya promo terbaru via WhatsApp",
-    cta: "Tanya Harga wazePOS Tumbuh",
-    compareSubtitle: "1 Gerai · UMKM",
+    compareSubtitle: `${formatRupiahCompact(plans.tumbuh.monthlyPrice)}/bln · ${formatRupiahCompact(plans.tumbuh.annualPrice)}/thn`,
   },
   bisnis: {
-    kicker: "Untuk usaha berkembang",
-    headline: "Penawaran Khusus Bisnis",
-    note: "Termasuk pendampingan setup & harga terbaik untuk multi-gerai",
-    cta: "Dapatkan Penawaran Bisnis",
-    compareSubtitle: "Hingga 5 Gerai",
+    kicker: "Termasuk 1 gerai · bisa tambah s.d. 5 gerai",
+    compareSubtitle: `Mulai ${formatRupiahCompact(plans.bisnis.monthlyPrice)}/bln · ${formatRupiahCompact(plans.bisnis.annualPrice)}/thn`,
   },
 };
 const featureComparison = getPlanFeatureComparison();
@@ -417,10 +419,223 @@ function TrackedLink({
   );
 }
 
+function scrollToHomeTop(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  if (window.location.hash || window.location.pathname !== "/") {
+    window.history.replaceState(null, "", "/");
+  }
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+}
+
+const CLOSED_FAQ_PANEL_STYLE = {
+  height: 0,
+  opacity: 0,
+  display: "none",
+} as const;
+
+const OPEN_FAQ_ICON_STYLE = {
+  transform: "rotate(180deg)",
+} as const;
+
+function FaqAccordionItem({
+  index,
+  question,
+  answer,
+  isOpen,
+  onToggle,
+}: {
+  index: number;
+  question: string;
+  answer: string;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
+  const [initiallyOpen] = useState(isOpen);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const iconRef = useRef<HTMLSpanElement>(null);
+  const prevIsOpenRef = useRef(isOpen);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const content = contentRef.current;
+    const icon = iconRef.current;
+    if (!panel || !content || !icon) return;
+
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isInitialSync = prevIsOpenRef.current === isOpen;
+    prevIsOpenRef.current = isOpen;
+
+    timelineRef.current?.kill();
+    timelineRef.current = null;
+    gsap.killTweensOf([panel, content, icon]);
+
+    if (isInitialSync || prefersReducedMotion) {
+      if (isOpen) {
+        gsap.set(panel, { display: "block", height: "auto", opacity: 1 });
+        gsap.set(content, { y: 0, opacity: 1 });
+        gsap.set(icon, { rotation: 180 });
+      } else {
+        gsap.set(panel, { display: "none", height: 0, opacity: 0 });
+        gsap.set(content, { y: -6, opacity: 0 });
+        gsap.set(icon, { rotation: 0 });
+      }
+      if (!isInitialSync) {
+        ScrollTrigger.refresh();
+      }
+      return;
+    }
+
+    if (isOpen) {
+      gsap.set(panel, { display: "block" });
+      const currentHeight = panel.offsetHeight;
+      gsap.set(panel, { height: "auto" });
+      const targetHeight = panel.scrollHeight;
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          gsap.set(panel, { height: "auto" });
+          ScrollTrigger.refresh();
+        },
+      });
+      tl.fromTo(
+        panel,
+        { height: currentHeight },
+        {
+          height: targetHeight,
+          opacity: 1,
+          duration: 0.38,
+          ease: "power2.out",
+        },
+        0,
+      )
+        .fromTo(
+          content,
+          { y: -6, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.32,
+            ease: "power2.out",
+          },
+          0.04,
+        )
+        .to(
+          icon,
+          {
+            rotation: 180,
+            duration: 0.34,
+            ease: "power2.out",
+          },
+          0,
+        );
+      timelineRef.current = tl;
+    } else {
+      gsap.set(panel, { height: panel.offsetHeight });
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          gsap.set(panel, { display: "none" });
+          ScrollTrigger.refresh();
+        },
+      });
+      tl.to(
+        content,
+        {
+          y: -4,
+          opacity: 0,
+          duration: 0.2,
+          ease: "power2.in",
+        },
+        0,
+      )
+        .to(
+          panel,
+          {
+            height: 0,
+            opacity: 0,
+            duration: 0.32,
+            ease: "power2.inOut",
+          },
+          0,
+        )
+        .to(
+          icon,
+          {
+            rotation: 0,
+            duration: 0.3,
+            ease: "power2.inOut",
+          },
+          0,
+        );
+      timelineRef.current = tl;
+    }
+  }, [isOpen]);
+
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const content = contentRef.current;
+    const icon = iconRef.current;
+    return () => {
+      timelineRef.current?.kill();
+      timelineRef.current = null;
+      gsap.getTweensOf([panel, content, icon]).forEach((tween) => tween.kill());
+    };
+  }, []);
+
+  return (
+    <article className="py-1" data-reveal>
+      <h3 className="m-0">
+        <button
+          id={`faq-question-${index}`}
+          type="button"
+          className="flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-[16px] font-extrabold text-[#14201c] transition-colors hover:text-[#147554]"
+          onClick={onToggle}
+          aria-expanded={isOpen}
+          aria-controls={`faq-answer-${index}`}
+        >
+          <span>{question}</span>
+          <span
+            ref={iconRef}
+            style={initiallyOpen ? OPEN_FAQ_ICON_STYLE : undefined}
+            className={`grid size-7 shrink-0 place-items-center rounded-full border border-[#dce4df] text-[#147554] transition-colors duration-200 ${
+              isOpen ? "bg-[#eaf6f0]" : "bg-[#faf9f5]"
+            }`}
+            aria-hidden="true"
+          >
+            <Icon name="chevron" size={16} />
+          </span>
+        </button>
+      </h3>
+      <div
+        ref={panelRef}
+        id={`faq-answer-${index}`}
+        style={initiallyOpen ? undefined : CLOSED_FAQ_PANEL_STYLE}
+        className="overflow-hidden"
+        role="region"
+        aria-labelledby={`faq-question-${index}`}
+        aria-hidden={!isOpen}
+      >
+        <div ref={contentRef} className="pb-4 pr-8">
+          <p className="m-0 text-sm leading-[1.7] text-[#5a6a62]">{answer}</p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function Brand() {
   return (
-    <a
-      href="#beranda"
+    <Link
+      href="/"
+      onClick={scrollToHomeTop}
       className="inline-flex items-center gap-2.5 rounded-lg text-[20px] font-extrabold tracking-[-0.03em] text-[#14201c] focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-[#198760]"
       aria-label="wazePOS - kembali ke beranda"
     >
@@ -430,7 +645,7 @@ function Brand() {
       <span>
         waze<span className="text-[#198760]">POS</span>
       </span>
-    </a>
+    </Link>
   );
 }
 
@@ -438,12 +653,14 @@ export function MarketingPage({
   trialUrl,
   whatsappGeneralUrl,
   whatsappTrialUrl,
+  whatsappPricingUrl,
   whatsappPricingUrls,
 }: MarketingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [heroScreen, setHeroScreen] = useState<"Kasir" | "Dasbor">("Kasir");
   const [activeFeature, setActiveFeature] = useState(featureGroups[0]);
   const [activeShowcase, setActiveShowcase] = useState<string>(showcaseScreens[0].id);
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [showMobileComparison, setShowMobileComparison] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -506,13 +723,16 @@ export function MarketingPage({
             } lg:static lg:z-auto lg:flex lg:flex-row lg:items-center lg:gap-7 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
             aria-label="Navigasi utama"
           >
-            <a
-              href="#beranda"
-              onClick={closeMenu}
+            <Link
+              href="/"
+              onClick={(event) => {
+                closeMenu();
+                scrollToHomeTop(event);
+              }}
               className="rounded-lg px-3 py-2.5 text-sm font-semibold text-[#3c4d46] transition-colors hover:bg-[#f3f2ec] hover:text-[#073d2f] lg:px-0 lg:py-1 lg:hover:bg-transparent lg:hover:text-[#147554]"
             >
               Beranda
-            </a>
+            </Link>
             <a
               href="#fitur"
               onClick={closeMenu}
@@ -616,7 +836,7 @@ export function MarketingPage({
               </h1>
               <p className="m-0 max-w-[52ch] text-[16px] leading-[1.7] text-[#5a6a62] sm:text-[17px]">
                 wazePOS menyatukan transaksi kasir, stok barang, arus kas, pelanggan, dan laporan
-                harian dalam satu meja kerja — agar owner tidak lagi membongkar nota satu per satu.
+                harian dalam satu meja kerja — agar Anda tidak lagi membongkar nota satu per satu.
               </p>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -625,7 +845,7 @@ export function MarketingPage({
                   event="click_try_free"
                   className={`${btnPrimary} min-h-[50px] px-6 text-[15px]`}
                 >
-                  Mulai Uji Coba Gratis <Icon name="arrow" size={18} />
+                  Coba Gratis {TRIAL_DURATION_DAYS} Hari <Icon name="arrow" size={18} />
                 </TrackedLink>
                 <a
                   href="#demo"
@@ -644,7 +864,7 @@ export function MarketingPage({
                   <Icon name="check" size={15} /> Mendukung struk 58/80mm
                 </li>
                 <li className="inline-flex items-center gap-1.5 [&_svg]:text-[#147554]">
-                  <Icon name="check" size={15} /> Uji coba gratis tersedia
+                  <Icon name="check" size={15} /> Uji coba gratis {TRIAL_DURATION_DAYS} hari
                 </li>
               </ul>
             </div>
@@ -718,7 +938,7 @@ export function MarketingPage({
                   01 · Kasir Cepat
                 </dt>
                 <dd className="m-0 mt-1.5 text-[13.5px] leading-relaxed text-[#3c4d46]">
-                  Cari SKU, lampirkan member, dan bayar tunai atau kartu EDC.
+                  Cari nama atau barcode, catat pelanggan, dan terima tunai, QRIS (pencatatan manual), atau kartu EDC.
                 </dd>
               </div>
               <div className="py-5 sm:px-5 lg:first:pl-0 lg:last:pr-0">
@@ -726,7 +946,7 @@ export function MarketingPage({
                   02 · Stok Bisnis
                 </dt>
                 <dd className="m-0 mt-1.5 text-[13.5px] leading-relaxed text-[#3c4d46]">
-                  Qty bergerak otomatis tiap transaksi dengan peringatan minimum.
+                  Jumlah stok berkurang otomatis tiap transaksi dengan peringatan batas minimum.
                 </dd>
               </div>
               <div className="py-5 sm:px-5 lg:first:pl-0 lg:last:pr-0">
@@ -763,8 +983,8 @@ export function MarketingPage({
                 <span className="text-[#147554]">Masalahnya ingat semua.</span>
               </h2>
               <p className="m-0 max-w-[44ch] text-[15px] leading-[1.7] text-[#5a6a62]">
-                Harga berubah, stok menipis, pelanggan minta struk, owner butuh angka harian.
-                wazePOS merapikan bagian operasional yang biasanya cuma ditahan di kepala.
+                Harga berubah, stok menipis, pelanggan minta struk, pemilik usaha butuh angka
+                harian. wazePOS merapikan bagian operasional yang biasanya cuma ditahan di kepala.
               </p>
             </div>
 
@@ -792,7 +1012,7 @@ export function MarketingPage({
                 </span>
                 <p className="m-0 text-sm leading-relaxed text-[#d7ece2]">
                   Satu alur kerja utuh: pilih produk, terima pembayaran, cetak struk, stok bergerak,
-                  dan laporan owner langsung terbaca. Itu janji{" "}
+                  dan laporan harian langsung terbaca. Itu janji{" "}
                   <strong className="font-extrabold text-white">wazePOS</strong>.
                 </p>
               </div>
@@ -813,7 +1033,7 @@ export function MarketingPage({
               </h2>
               <p className="m-0 text-[15px] leading-[1.7] text-[#5a6a62]">
                 Setiap bagian dibangun dari kejadian kasir sehari-hari: antrean ramai, stok
-                menipis, member datang, hingga rekap tutup toko.
+                menipis, pelanggan datang, hingga rekap tutup toko.
               </p>
             </div>
 
@@ -1012,13 +1232,13 @@ export function MarketingPage({
           <div className={containerClass}>
             <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end" data-reveal>
               <div className="max-w-[620px]">
-                <span className={kickerLightClass}>Jumat daftar, Senin jalan</span>
+                <span className={kickerLightClass}>Siap pakai dalam hitungan menit</span>
                 <h2 className="mt-3.5 mb-3.5 text-balance font-display text-[32px] font-normal leading-[1.12] tracking-[-0.015em] text-white sm:text-[40px]">
                   Mulai berjualan dalam <span className="text-[#7ce4b5]">tiga langkah.</span>
                 </h2>
                 <p className="m-0 text-[15px] leading-[1.7] text-[#bdd8cc]">
-                  Tanpa instalasi rumit. Browser terbuka, printer thermal tersambung, kasir siap
-                  dipakai.
+                  Tanpa instalasi rumit. Cukup buka lewat browser di laptop, tablet, atau HP —
+                  langsung siap jualan, baik dengan printer struk maupun nota WhatsApp.
                 </p>
               </div>
               <TrackedLink
@@ -1026,7 +1246,7 @@ export function MarketingPage({
                 event="click_try_free"
                 className={`${btnLight} min-h-[50px] px-6 text-[15px]`}
               >
-                Mulai Uji Coba Gratis <Icon name="arrow" size={17} />
+                Coba Gratis {TRIAL_DURATION_DAYS} Hari <Icon name="arrow" size={17} />
               </TrackedLink>
             </div>
 
@@ -1136,22 +1356,80 @@ export function MarketingPage({
         {/* ================================================================= */}
         <section className="bg-[#f3f2ec] py-20 lg:py-24" id="harga" data-motion="harga">
           <div className={containerClass}>
-            <div className="max-w-[660px]" data-reveal>
-              <span className={kickerClass}>Penawaran fleksibel untuk UMKM</span>
-              <h2 className="mt-3.5 mb-3.5 text-balance font-display text-[32px] font-normal leading-[1.12] tracking-[-0.015em] text-[#14201c] sm:text-[40px]">
-                Dua paket. <span className="text-[#147554]">Sesuai skala usaha Anda.</span>
-              </h2>
-              <p className="m-0 text-[15px] leading-[1.7] text-[#5a6a62]">
-                wazePOS Tumbuh untuk satu gerai yang ingin operasional rapi. wazePOS Bisnis untuk
-                multi-gerai, arus kas realtime, manajemen stok, kartu EDC, catatan item, dan ekspor
-                Excel.
-              </p>
+            <div className="flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end" data-reveal>
+              <div className="max-w-[660px]">
+                <span className={kickerClass}>Harga terbuka &amp; transparan</span>
+                <h2 className="mt-3.5 mb-3.5 text-balance font-display text-[32px] font-normal leading-[1.12] tracking-[-0.015em] text-[#14201c] sm:text-[40px]">
+                  Dua paket. <span className="text-[#147554]">Sesuai skala usaha Anda.</span>
+                </h2>
+                <p className="m-0 text-[15px] leading-[1.7] text-[#5a6a62]">
+                  wazePOS Tumbuh untuk satu gerai lengkap dengan laporan penjualan dasar &amp; QRIS
+                  pencatatan manual. wazePOS Bisnis untuk multi-gerai (maks. 5 gerai), arus kas
+                  langsung tercatat, manajemen stok, kartu EDC, catatan item, dan ekspor Excel.
+                </p>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Pilih siklus penagihan harga"
+                className="inline-flex shrink-0 rounded-xl border border-[#cdd7d1] bg-white p-1 shadow-[0_6px_18px_rgba(7,61,47,0.05)]"
+              >
+                <button
+                  type="button"
+                  aria-pressed={billingCycle === "monthly"}
+                  onClick={() => {
+                    setBillingCycle("monthly");
+                    trackEvent("click_pricing", { cycle: "monthly" });
+                  }}
+                  className={`cursor-pointer rounded-lg px-4 py-2 text-xs font-extrabold transition-colors ${
+                    billingCycle === "monthly"
+                      ? "bg-[#073d2f] text-white"
+                      : "text-[#5a6a62] hover:text-[#14201c]"
+                  }`}
+                >
+                  Bulanan
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={billingCycle === "yearly"}
+                  onClick={() => {
+                    setBillingCycle("yearly");
+                    trackEvent("click_pricing", { cycle: "yearly" });
+                  }}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-extrabold transition-colors ${
+                    billingCycle === "yearly"
+                      ? "bg-[#073d2f] text-white"
+                      : "text-[#5a6a62] hover:text-[#14201c]"
+                  }`}
+                >
+                  <span>Tahunan</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                      billingCycle === "yearly"
+                        ? "bg-[#7ce4b5]/20 text-[#7ce4b5]"
+                        : "bg-[#eaf6f0] text-[#147554]"
+                    }`}
+                  >
+                    Hemat 2 bln
+                  </span>
+                </button>
+              </div>
             </div>
 
             <div className="mt-10 grid gap-6 lg:grid-cols-2">
               {pricingPlans.map((plan) => {
                 const offer = pricingOfferCopy[plan.id];
                 const featured = plan.popular;
+                const displayPrice =
+                  billingCycle === "monthly" ? plan.monthlyPrice : plan.annualPrice;
+                const cycleUnit = billingCycle === "monthly" ? "/bulan" : "/tahun";
+                const alternateNote =
+                  billingCycle === "monthly"
+                    ? `Atau ${plan.annualPrice}/tahun (hemat 2 bulan)`
+                    : `Atau ${plan.monthlyPrice}/bulan`;
+                const planTrialHref = trialUrl.includes("?")
+                  ? `${trialUrl}&plan=${plan.id}`
+                  : `${trialUrl}?plan=${plan.id}`;
                 return (
                   <article
                     key={plan.id}
@@ -1200,20 +1478,41 @@ export function MarketingPage({
                           featured ? "border-white/15" : "border-[#e1e6e2]"
                         }`}
                       >
-                        <strong
-                          className={`block text-[26px] font-extrabold leading-[1.2] tracking-[-0.02em] ${
-                            featured ? "text-white" : "text-[#14201c]"
-                          }`}
-                        >
-                          {offer.headline}
-                        </strong>
+                        <div className="flex flex-wrap items-baseline gap-1.5">
+                          <strong
+                            className={`text-[32px] font-extrabold leading-none tracking-[-0.03em] tabular-nums ${
+                              featured ? "text-white" : "text-[#14201c]"
+                            }`}
+                          >
+                            {displayPrice}
+                          </strong>
+                          <span
+                            className={`text-sm font-semibold ${
+                              featured ? "text-[#bdd8cc]" : "text-[#5a6a62]"
+                            }`}
+                          >
+                            {cycleUnit}
+                            {plan.id === "bisnis" ? " · 1 gerai" : ""}
+                          </span>
+                        </div>
                         <p
                           className={`m-0 mt-2 text-[13px] font-semibold ${
                             featured ? "text-[#7ce4b5]" : "text-[#147554]"
                           }`}
                         >
-                          {offer.note}
+                          {alternateNote} · Uji coba gratis {TRIAL_DURATION_DAYS} hari
                         </p>
+                        {plan.extraOutletNote && (
+                          <p
+                            className={`m-0 mt-2 rounded-lg border px-3 py-2 text-xs leading-relaxed ${
+                              featured
+                                ? "border-white/15 bg-white/8 text-[#d7ece2]"
+                                : "border-[#e1e6e2] bg-[#faf9f5] text-[#3c4d46]"
+                            }`}
+                          >
+                            {plan.extraOutletNote}
+                          </p>
+                        )}
                       </div>
 
                       <ul className="m-0 my-6 grid list-none gap-3 p-0">
@@ -1240,16 +1539,29 @@ export function MarketingPage({
                       </ul>
                     </div>
 
-                    <TrackedLink
-                      href={whatsappPricingUrls?.[plan.id] ?? whatsappGeneralUrl}
-                      event="click_whatsapp"
-                      className={`${
-                        featured ? btnLight : btnPrimary
-                      } min-h-[50px] w-full px-6 text-[15px]`}
-                      external
-                    >
-                      <Icon name="whatsapp" size={18} /> {offer.cta} <Icon name="arrow" size={16} />
-                    </TrackedLink>
+                    <div className="space-y-2.5">
+                      <TrackedLink
+                        href={planTrialHref}
+                        event="click_try_free"
+                        className={`${
+                          featured ? btnLight : btnPrimary
+                        } min-h-[50px] w-full px-6 text-[15px]`}
+                      >
+                        Uji Coba Gratis {TRIAL_DURATION_DAYS} Hari <Icon name="arrow" size={16} />
+                      </TrackedLink>
+                      <TrackedLink
+                        href={whatsappPricingUrls?.[plan.id] ?? whatsappGeneralUrl}
+                        event="click_whatsapp"
+                        className={`inline-flex w-full items-center justify-center gap-1.5 py-2 text-xs font-bold transition-colors ${
+                          featured
+                            ? "text-[#bdd8cc] hover:text-white"
+                            : "text-[#5a6a62] hover:text-[#147554]"
+                        }`}
+                        external
+                      >
+                        <Icon name="whatsapp" size={15} /> Konsultasi {plan.name} via WhatsApp
+                      </TrackedLink>
+                    </div>
                   </article>
                 );
               })}
@@ -1268,8 +1580,8 @@ export function MarketingPage({
                   </h3>
                 </div>
                 <p className="m-0 max-w-[44ch] text-sm leading-relaxed text-[#5a6a62]">
-                  Semua paket mendapat masa uji coba gratis agar tim Anda bisa mencoba langsung alur
-                  kasir sebelum berlangganan.
+                  Semua paket mendapat masa uji coba gratis {TRIAL_DURATION_DAYS} hari agar tim Anda
+                  bisa mencoba langsung alur kasir sebelum berlangganan.
                 </p>
               </div>
 
@@ -1349,11 +1661,18 @@ export function MarketingPage({
                               </th>
                               <td
                                 className="px-5 py-3.5 text-center"
-                                aria-label={item.availability.tumbuh ? "Termasuk" : "Tidak tersedia"}
+                                aria-label={
+                                  item.values?.tumbuh ??
+                                  (item.availability.tumbuh ? "Termasuk" : "Tidak tersedia")
+                                }
                               >
                                 {item.availability.tumbuh ? (
                                   <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#147554]">
-                                    <Icon name="check" size={15} /> Termasuk
+                                    <Icon name="check" size={15} /> {item.values?.tumbuh ?? "Termasuk"}
+                                  </span>
+                                ) : item.values?.tumbuh ? (
+                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5a6a62]">
+                                    {item.values.tumbuh}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 text-[13px] text-[#9ba7a0]">
@@ -1363,11 +1682,18 @@ export function MarketingPage({
                               </td>
                               <td
                                 className="bg-[#eaf6f0]/40 px-5 py-3.5 text-center"
-                                aria-label={item.availability.bisnis ? "Termasuk" : "Tidak tersedia"}
+                                aria-label={
+                                  item.values?.bisnis ??
+                                  (item.availability.bisnis ? "Termasuk" : "Tidak tersedia")
+                                }
                               >
                                 {item.availability.bisnis ? (
                                   <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#147554]">
-                                    <Icon name="check" size={15} /> Termasuk
+                                    <Icon name="check" size={15} /> {item.values?.bisnis ?? "Termasuk"}
+                                  </span>
+                                ) : item.values?.bisnis ? (
+                                  <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#5a6a62]">
+                                    {item.values.bisnis}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 text-[13px] text-[#9ba7a0]">
@@ -1391,8 +1717,9 @@ export function MarketingPage({
             >
               <Icon name="shield" size={16} />
               <span>
-                Dapatkan penawaran harga terbaik, uji coba gratis 7 hari, dan rekomendasi paket
-                sesuai kebutuhan gerai Anda langsung via WhatsApp.
+                Semua akun baru mendapatkan uji coba gratis {TRIAL_DURATION_DAYS} hari kalender.
+                Setelah uji coba berakhir, data tetap bisa dilihat dan transaksi baru dikunci sampai
+                paket diaktifkan.
               </span>
             </p>
           </div>
@@ -1411,8 +1738,8 @@ export function MarketingPage({
                 Temukan jawaban yang <span className="text-[#147554]">Anda perlukan.</span>
               </h2>
               <p className="m-0 mb-5 text-[15px] leading-[1.7] text-[#5a6a62]">
-                Masih ada pertanyaan seputar migrasi data, perangkat printer, atau pilihan paket
-                untuk usaha Anda?
+                Masih bingung pilih paket, cara pakai di perangkat Anda, atau kecocokan printer
+                struk?
               </p>
               <TrackedLink
                 href={whatsappGeneralUrl}
@@ -1425,42 +1752,16 @@ export function MarketingPage({
             </div>
 
             <div className="divide-y divide-[#e1e6e2] border-y border-[#e1e6e2]">
-              {marketingFaqs.map((faq, index) => {
-                const isOpen = openFaq === index;
-                return (
-                  <article className="py-1" data-reveal key={faq.question}>
-                    <h3 className="m-0">
-                      <button
-                        id={`faq-question-${index}`}
-                        type="button"
-                        className="flex w-full cursor-pointer items-center justify-between gap-4 py-4 text-left text-[16px] font-extrabold text-[#14201c] transition-colors hover:text-[#147554]"
-                        onClick={() => setOpenFaq(isOpen ? null : index)}
-                        aria-expanded={isOpen}
-                        aria-controls={`faq-answer-${index}`}
-                      >
-                        <span>{faq.question}</span>
-                        <span
-                          className={`grid size-7 shrink-0 place-items-center rounded-full border border-[#dce4df] bg-[#faf9f5] text-[#147554] transition-transform duration-200 ${
-                            isOpen ? "rotate-180 bg-[#eaf6f0]" : ""
-                          }`}
-                          aria-hidden="true"
-                        >
-                          <Icon name="chevron" size={16} />
-                        </span>
-                      </button>
-                    </h3>
-                    <div
-                      id={`faq-answer-${index}`}
-                      className={isOpen ? "pb-4 pr-8" : "hidden"}
-                      role="region"
-                      aria-labelledby={`faq-question-${index}`}
-                      aria-hidden={!isOpen}
-                    >
-                      <p className="m-0 text-sm leading-[1.7] text-[#5a6a62]">{faq.answer}</p>
-                    </div>
-                  </article>
-                );
-              })}
+              {marketingFaqs.map((faq, index) => (
+                <FaqAccordionItem
+                  key={faq.question}
+                  index={index}
+                  question={faq.question}
+                  answer={faq.answer}
+                  isOpen={openFaq === index}
+                  onToggle={() => setOpenFaq(openFaq === index ? null : index)}
+                />
+              ))}
             </div>
           </div>
         </section>
@@ -1468,36 +1769,34 @@ export function MarketingPage({
         {/* ================================================================= */}
         {/* FINAL CTA                                                         */}
         {/* ================================================================= */}
-        <section className="bg-[linear-gradient(135deg,#073d2f_0%,#0b4f3c_55%,#147554_100%)] py-16 text-white lg:py-20">
+        <section className="bg-[linear-gradient(135deg,#073d2f_0%,#0b4f3c_55%,#147554_100%)] py-11 text-white lg:py-13">
           <div
-            className={`${containerClass} flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center`}
+            className={`${containerClass} flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center`}
             data-reveal
           >
-            <div className="max-w-[600px]">
-              <span className={kickerLightClass}>Mulai hari ini</span>
-              <h2 className="mt-3.5 mb-3 text-balance font-display text-[30px] font-normal leading-[1.14] tracking-[-0.015em] text-white sm:text-[38px]">
-                Siap merapikan meja kasir dan laporan bisnis Anda?
+            <div>
+              <h2 className="m-0 text-balance font-display text-[26px] font-normal leading-[1.15] tracking-[-0.015em] text-white sm:text-[32px]">
+                Mulai pakai wazePOS hari ini.
               </h2>
-              <p className="m-0 text-[15px] leading-[1.7] text-[#cfe5db]">
-                Tinggalkan rekap manual dan kelola transaksi, stok, arus kas, serta laporan gerai
-                dalam satu tempat bersama wazePOS.
+              <p className="m-0 mt-2 text-sm text-[#cfe5db]">
+                Gratis uji coba {TRIAL_DURATION_DAYS} hari · langsung jalan di browser.
               </p>
             </div>
-            <div className="flex w-full flex-col gap-3 sm:w-auto sm:min-w-[260px]">
+            <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
               <TrackedLink
                 href={trialUrl}
                 event="click_try_free"
-                className={`${btnLight} min-h-[50px] w-full px-6 text-[15px]`}
+                className={`${btnLight} min-h-[46px] px-5 text-sm`}
               >
-                Mulai Uji Coba Gratis <Icon name="arrow" size={17} />
+                Uji Coba Gratis {TRIAL_DURATION_DAYS} Hari <Icon name="arrow" size={16} />
               </TrackedLink>
               <TrackedLink
                 href={whatsappTrialUrl}
                 event="click_whatsapp"
-                className={`${btnOutlineLight} min-h-[50px] w-full px-6 text-[15px]`}
+                className={`${btnOutlineLight} min-h-[46px] px-5 text-sm`}
                 external
               >
-                <Icon name="whatsapp" size={18} /> Konsultasi via WhatsApp
+                <Icon name="whatsapp" size={17} /> WhatsApp
               </TrackedLink>
             </div>
           </div>
@@ -1507,22 +1806,19 @@ export function MarketingPage({
       {/* =================================================================== */}
       {/* FOOTER                                                              */}
       {/* =================================================================== */}
-      <footer className="border-t border-[#e1e6e2] bg-[#faf9f5] py-12 text-sm text-[#5a6a62]">
+      <footer className="border-t border-[#e1e6e2] bg-[#faf9f5] py-8 text-sm text-[#5a6a62]">
         <div className={containerClass}>
-          <div className="flex flex-col justify-between gap-8 border-b border-[#e1e6e2] pb-8 md:flex-row md:items-start">
-            <div className="max-w-[360px]">
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Brand />
-              <p className="m-0 mt-3 text-sm leading-relaxed text-[#5a6a62]">
-                Aplikasi kasir praktis untuk transaksi, operasional, dan pertumbuhan bisnis. Jual.
-                Pantau. Tumbuh.
-              </p>
+              <span className="hidden text-[#cdd7d1] sm:inline" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-xs text-[#64756d]">Kasir web untuk UMKM</span>
             </div>
-            <nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-6 gap-y-2.5 text-sm font-semibold text-[#3c4d46]">
+            <nav aria-label="Navigasi footer" className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-semibold text-[#3c4d46]">
               <a href="#fitur" className="transition-colors hover:text-[#147554]">
                 Fitur
-              </a>
-              <a href="#cara-kerja" className="transition-colors hover:text-[#147554]">
-                Cara Kerja
               </a>
               <a href="#harga" className="transition-colors hover:text-[#147554]">
                 Harga
@@ -1546,22 +1842,19 @@ export function MarketingPage({
               </TrackedLink>
             </nav>
           </div>
-          <div className="mt-6 flex flex-col justify-between gap-2 text-xs text-[#7a8981] sm:flex-row sm:items-center">
-            <span>© {new Date().getFullYear()} wazePOS. Hak cipta dilindungi.</span>
-            <span>Mendukung pertumbuhan bisnis di Indonesia.</span>
+          <div className="mt-5 flex flex-col justify-between gap-1 border-t border-[#e8edea] pt-4 text-xs text-[#7a8981] sm:flex-row sm:items-center">
+            <span>© {new Date().getFullYear()} wazePOS</span>
+            <span>wazepos.com</span>
           </div>
         </div>
       </footer>
 
-      <TrackedLink
-        href={whatsappGeneralUrl}
-        event="click_whatsapp"
-        className="fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#198760] px-4 py-3 text-sm font-bold text-white shadow-[0_12px_28px_rgba(7,61,47,0.28)] transition-colors hover:bg-[#147554] focus-visible:outline-[2.5px] focus-visible:outline-offset-2 focus-visible:outline-[#198760]"
-        external
-      >
-        <Icon name="whatsapp" size={20} />
-        <span className="hidden sm:inline">Hubungi kami</span>
-      </TrackedLink>
+      <FloatingWhatsAppButton
+        generalUrl={whatsappGeneralUrl}
+        trialUrl={whatsappTrialUrl}
+        pricingUrl={whatsappPricingUrl ?? whatsappPricingUrls?.tumbuh ?? whatsappGeneralUrl}
+        hidden={menuOpen}
+      />
     </div>
   );
 }
