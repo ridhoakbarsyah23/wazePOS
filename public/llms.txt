@@ -1,0 +1,29 @@
+# wazePOS (wazepos.com)
+
+> wazePOS adalah aplikasi kasir (Point of Sale / POS) berbasis web untuk UMKM di Indonesia yang menyatukan transaksi kasir, katalog produk, manajemen stok, arus kas, data pelanggan, cetak struk thermal 58/80mm, kirim nota WhatsApp, dan laporan penjualan harian dalam satu sistem.
+
+## Tentang wazePOS
+- **Nama produk**: wazePOS
+- **Website resmi**: https://wazepos.com
+- **Kategori**: Aplikasi Kasir (POS) Berbasis Web (SaaS) untuk UMKM Indonesia
+- **Perangkat yang didukung**: Berjalan langsung di browser pada laptop, komputer, tablet, maupun HP (Windows, macOS, Android, iOS) tanpa instalasi aplikasi khusus.
+- **Jenis usaha yang cocok**: Toko & warung, kedai kopi, restoran & kafe, usaha laundry, minimarket, dan usaha ritel satu gerai hingga multi-cabang (hingga 5 gerai).
+
+## Fitur Utama
+- **Kasir POS cepat**: Pencarian produk berdasarkan nama atau scan barcode/SKU, dukungan metode pembayaran tunai, pencatatan manual QRIS, serta kartu debit/kredit EDC (paket Bisnis).
+- **Struk cetak & digital**: Mendukung printer thermal 58mm dan 80mm serta pengiriman struk digital langsung ke pelanggan melalui WhatsApp.
+- **Katalog produk & import massal**: Kelola kategori, harga jual, harga modal (HPP), dan unggah produk massal lewat file Excel (.xlsx) atau CSV.
+- **Manajemen stok otomatis (wazePOS Bisnis)**: Pemotongan stok otomatis setiap transaksi, pengembalian stok saat pembatalan (void), peringatan stok menipis, dan riwayat penyesuaian stok.
+- **Arus kas & laporan**: Ringkasan omzet harian, produk terlaris, jam ramai, pencatatan pengeluaran usaha (Bisnis), serta ekspor laporan ke Excel (Bisnis).
+- **Pelanggan & tim**: Pencatatan pelanggan langsung di layar kasir, pembagian peran pemilik usaha, admin gerai, dan kasir, serta dukungan multi-gerai hingga 5 cabang.
+
+## Paket & Harga (IDR)
+Semua akun baru mendapatkan **uji coba gratis 14 hari kalender** untuk mencoba alur kasir sebelum berlangganan.
+
+- **wazePOS Tumbuh**: Rp39.000/bulan atau Rp390.000/tahun (hemat 2 bulan) — untuk 1 gerai UMKM, maksimal 2 akun staf (termasuk pemilik), 100 produk aktif, 200 pelanggan, kasir tunai & QRIS pencatatan manual, laporan penjualan dasar di layar, dan struk cetak/WhatsApp.
+- **wazePOS Bisnis**: Rp99.000/bulan atau Rp990.000/tahun untuk 1 gerai (bisa tambah hingga 5 gerai dengan biaya Rp49.000/bulan atau Rp490.000/tahun per gerai tambahan) — mencakup staf, produk, dan pelanggan tanpa batas, manajemen stok otomatis, arus kas & pengeluaran, kartu EDC, catatan per item, ekspor laporan Excel, kustomisasi struk, dan mode gelap dashboard.
+
+## Tautan Penting
+- Beranda & Fitur: https://wazepos.com/
+- Daftar Uji Coba Gratis 14 Hari: https://wazepos.com/register
+- Kebijakan Privasi: https://wazepos.com/privacy
