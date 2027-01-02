@@ -55,8 +55,8 @@ describe("skema OTP verifikasi email", () => {
 });
 
 describe("durasi trial", () => {
-  it("trial bisnis baru adalah 7 hari", () => {
-    expect(TRIAL_DURATION_DAYS).toBe(7);
+  it("trial bisnis baru adalah 14 hari", () => {
+    expect(TRIAL_DURATION_DAYS).toBe(14);
   });
 });
 

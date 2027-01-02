@@ -103,7 +103,7 @@ export function RegisterForm({
 
   return (
     <form
-      className="mt-6 grid min-w-0 gap-4"
+      className="mt-5 grid min-w-0 gap-3.5"
       onSubmit={handleSubmit}
       noValidate
       aria-busy={isPending}
@@ -180,11 +180,9 @@ export function RegisterForm({
       )}
 
       {/* Segmented Trial Plan Picker */}
-      <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
-        <legend className="mb-1.5 px-0 text-xs font-bold text-[#2b3b34]">
-          Pilih paket uji coba
-        </legend>
-        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <fieldset className="m-0 grid min-w-0 gap-1.5 border-0 p-0">
+        <legend className="mb-1 px-0 text-xs font-bold text-[#2b3b34]">Paket</legend>
+        <div className="grid min-w-0 grid-cols-2 gap-2">
           {(["tumbuh", "bisnis"] as const).map((planId) => {
             const selected = plan === planId;
             return (
@@ -197,24 +195,24 @@ export function RegisterForm({
                   setPlan(planId);
                   window.history.replaceState(null, "", `/register?plan=${planId}`);
                 }}
-                className={`relative min-w-0 cursor-pointer rounded-xl border px-3.5 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#198760]/18 motion-reduce:transition-none ${
+                className={`relative min-w-0 cursor-pointer rounded-xl border px-3 py-2.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#198760]/18 motion-reduce:transition-none ${
                   selected
                     ? "border-[#073d2f] bg-[#eaf6f0]/65"
                     : "border-[#d8e1dc] bg-white hover:border-[#9eb7aa] hover:bg-[#faf9f5]"
                 }`}
               >
                 <span
-                  className={`block pr-6 text-[13px] font-extrabold ${
+                  className={`block pr-5 text-xs font-extrabold ${
                     selected ? "text-[#073d2f]" : "text-[#26362f]"
                   }`}
                 >
-                  {plans[planId].name}
+                  {plans[planId].name.replace("wazePOS ", "")}
                 </span>
-                <span className="auth-mono mt-1 block text-[11px] font-semibold text-[#5a6a62]">
-                  Rp {plans[planId].annualPrice.toLocaleString("id-ID")} / tahun
+                <span className="auth-mono mt-0.5 block text-[11px] font-semibold text-[#5a6a62]">
+                  Rp{plans[planId].monthlyPrice.toLocaleString("id-ID")}/bln
                 </span>
                 <span
-                  className={`absolute right-3 top-3 grid size-4.5 place-items-center rounded-full border ${
+                  className={`absolute right-2.5 top-2.5 grid size-4 place-items-center rounded-full border ${
                     selected
                       ? "border-[#073d2f] bg-[#073d2f] text-white"
                       : "border-[#c7d4cd] text-transparent"
@@ -317,9 +315,9 @@ export function RegisterForm({
       </div>
 
       {/* Privacy Policy Consent */}
-      <div className="grid gap-1.5">
+      <div className="grid gap-1">
         <div
-          className={`flex min-h-11 items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-5 text-[#495b53] ${
+          className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs text-[#495b53] ${
             privacyAccepted
               ? "border-[#c2dfd1] bg-[#eaf6f0]/50"
               : "border-[#e1e6e2] bg-[#faf9f5]"
@@ -340,11 +338,11 @@ export function RegisterForm({
                 setPrivacyOpen(true);
               }
             }}
-            className="mt-0.5 size-4 shrink-0 accent-[#073d2f]"
+            className="size-4 shrink-0 accent-[#073d2f]"
           />
-          <p className="m-0">
+          <p className="m-0 leading-5">
             <label htmlFor="register-privacy" className="cursor-pointer font-medium">
-              Saya telah membaca dan menyetujui
+              Setuju dengan
             </label>{" "}
             <button
               type="button"
@@ -353,11 +351,7 @@ export function RegisterForm({
               className="cursor-pointer rounded-sm font-bold text-[#147554] underline underline-offset-2 hover:text-[#073d2f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#198760]"
             >
               Kebijakan Privasi
-            </button>{" "}
-            wazePOS.{" "}
-            {!privacyAccepted && (
-              <span className="text-[#6c7b74]">(Buka dan baca hingga akhir untuk mencentang)</span>
-            )}
+            </button>
           </p>
         </div>
         {fieldErrors.privacyAccepted && (
